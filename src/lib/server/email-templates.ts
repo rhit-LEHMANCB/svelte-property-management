@@ -240,7 +240,7 @@ Lehman Family LLC`
 /** Autopay tried the most times it will for a due date and stopped. */
 export const renderAutopayGaveUpEmail = (failure: AutopayFailure): EmailContent => {
 	const subject = 'Autopay stopped for this payment';
-	const intro = `Autopay tried several times and could not charge ${money(failure.amountCents)} to your ${failure.method} for your lease at ${failure.address} (last error: ${failure.reason}). It will not try again for this payment, so please pay on the payment page. Autopay stays on for your next due date.`;
+	const intro = `Autopay tried several times and could not charge ${money(failure.amountCents)} to your ${failure.method} for your lease at ${failure.address} (last error: ${failure.reason}). It will not try this payment again before your next due date, so please pay on the payment page. Autopay stays on for your next due date.`;
 	return {
 		subject,
 		html: layout(subject, intro, 'Make a payment', failure.link),
@@ -369,6 +369,30 @@ export const renderBankPaymentFailedAdminEmail = (
 ${intro}
 
 View the lease: ${failure.link}
+
+Lehman Family LLC`
+	};
+};
+
+/** What the daily billing job could not do, for the admins. */
+export const renderJobProblemsEmail = (report: {
+	date: string;
+	problems: string[];
+	link: string;
+}): EmailContent => {
+	const count = report.problems.length;
+	const subject = `Daily billing job: ${count} ${count === 1 ? 'problem needs' : 'problems need'} attention`;
+	const intro = `The daily billing job on ${longDate(report.date)} reported the following. Failed emails and charges are retried on their own; anything still listed in a later email needs someone to look.`;
+	return {
+		subject,
+		html: layout(subject, intro, 'Open the admin site', report.link, report.problems),
+		text: `${subject}
+
+${intro}
+
+${report.problems.map((problem) => `- ${problem}`).join('\n')}
+
+Open the admin site: ${report.link}
 
 Lehman Family LLC`
 	};
