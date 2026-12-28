@@ -656,12 +656,12 @@ describe('autopay: review fixes', () => {
 		expect(warningsOn('2026-11-03')).toEqual([]);
 	});
 
-	it('Scenario: Paid but not recorded: a late fee does not make autopay charge the paid rent again', async () => {
+	it('Scenario: Paid but not recorded: no late fee, and the rent is not charged again', async () => {
 		setup();
 		enroll('t1');
 		await runOn('2026-11-01');
 		await runOn('2026-11-07');
-		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
 		expect(invoices()).toHaveLength(1);
 	});
 

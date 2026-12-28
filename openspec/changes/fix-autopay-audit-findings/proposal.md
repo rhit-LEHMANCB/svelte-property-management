@@ -11,7 +11,7 @@ An audit of the dev site on 2026-12-28 found that autopay and the daily job ran 
 
 - Autopay's attempts belong to rent and deposit due dates. A late fee joins them and does not restart them, or charge a tenant's capped amount twice. It has attempts of its own only when nothing else is owed. The next rent or deposit due date still starts new attempts for everything overdue. The give-up email says so.
 - The daily job logs its warnings, counts them in its response, and emails errors and warnings to every admin: an error at most once a day, an unchanged warning once a week.
-- The daily job warns about autopay invoices paid at Stripe but not recorded after a day.
+- The daily job warns about autopay invoices paid at Stripe but not recorded after a day. Late fees wait for them, as they do for pending charges.
 - `docs/stripe-setup.md` lists all five webhook events and what breaks without each.
 
 ## Capabilities
@@ -24,4 +24,4 @@ An audit of the dev site on 2026-12-28 found that autopay and the daily job ran 
 
 - Code: `autopay.ts`, `autopayCharge.ts`, `billingJob.ts`, new `jobAlerts.ts` and `adminEmails.ts`, `email-templates.ts`, the daily job route.
 - Data: one new server-only document, `_jobs/daily-alerts`. No migration, no rules change, no new environment variables.
-- Existing charge records keep their ids and meaning.
+- Existing charge records need no migration. A charge the old code dated to a late fee is no longer matched, so a tenant with one could get new attempts for what is still owed, once, never above the balance. Dev has none; check production before release.

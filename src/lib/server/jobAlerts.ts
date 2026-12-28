@@ -15,7 +15,19 @@ import { renderJobProblemsEmail } from './email-templates';
 const ERROR_REPEAT_DAYS = 1;
 const WARNING_REPEAT_DAYS = 7;
 
-/** `reported`: a hash of each admin and problem to the day that admin was last emailed it. */
+/** A problem an admin's email failed for, kept until it is sent. */
+type Unsent = { email: string; problem: string; date: string };
+
+/** The stored state of the reports. */
+type Alerts = {
+	/** A hash of each admin and problem to the day that admin was last emailed it. */
+	reported?: Record<string, string>;
+	unsent?: Unsent[];
+};
+
+/** The newest unsent problems kept, so a long email outage cannot outgrow the document. */
+const MAX_UNSENT = 200;
+
 const alertsRef = () => adminDB.collection('_jobs').doc('daily-alerts');
 
 const keyOf = (email: string, problem: string) =>
@@ -23,8 +35,10 @@ const keyOf = (email: string, problem: string) =>
 
 /**
  * Emails each admin the problems they were not emailed recently, and returns how many different
- * problems were sent. An admin whose email fails is tried again on the next run. Never throws: a run that did its work does not fail because its report could not be sent. Called while
- * the run holds the job's lock, so two runs cannot report at once.
+ * problems were sent. What an admin's failed email held is kept and sent by the next run, even if
+ * the problem is gone by then. Never throws: a run that did its work does not fail because its
+ * report could not be sent. Called while the run holds the job's lock, so two runs cannot report at
+ * once.
  */
 export async function reportJobProblems(run: {
 	date: string;
@@ -32,30 +46,38 @@ export async function reportJobProblems(run: {
 	warnings: string[];
 }): Promise<number> {
 	try {
-		if (run.errors.length + run.warnings.length === 0) return 0;
-		const stored = (await alertsRef().get()).data() as
-			{ reported?: Record<string, string> } | undefined;
+		const stored = ((await alertsRef().get()).data() ?? {}) as Alerts;
+		const kept = stored.unsent ?? [];
+		if (run.errors.length + run.warnings.length + kept.length === 0) return 0;
 		// Entries past the longest repeat no longer hold anything back.
 		const reported = Object.fromEntries(
-			Object.entries(stored?.reported ?? {}).filter(
+			Object.entries(stored.reported ?? {}).filter(
 				([, day]) => addDays(day, WARNING_REPEAT_DAYS) > run.date
 			)
 		);
 		const emails = await adminEmails();
 		if (emails.length === 0) throw new Error('no admin user has an email address');
 		const sent = new Set<string>();
+		const unsent: Unsent[] = [];
 		for (const email of emails) {
 			const isNew = (repeatDays: number) => (problem: string) => {
 				const day = reported[keyOf(email, problem)];
 				return !day || addDays(day, repeatDays) <= run.date;
 			};
-			const problems = [
+			const current = [
 				...new Set([
 					...run.errors.filter(isNew(ERROR_REPEAT_DAYS)),
 					...run.warnings.filter(isNew(WARNING_REPEAT_DAYS))
 				])
 			];
-			if (problems.length === 0) continue;
+			const earlier = kept.filter((u) => u.email === email && !current.includes(u.problem));
+			if (current.length + earlier.length === 0) continue;
+			const problems = [
+				...current,
+				...earlier.map((u) =>
+					u.date === run.date ? u.problem : `${u.problem} (from the run on ${u.date})`
+				)
+			];
 			const link = `${PUBLIC_FRONTEND_URL}/admin`;
 			try {
 				await sendEmail({
@@ -64,14 +86,15 @@ export async function reportJobProblems(run: {
 				});
 			} catch (err) {
 				console.error(`Could not email an admin about the daily job: ${String(err)}`);
+				unsent.push(...earlier, ...current.map((problem) => ({ email, problem, date: run.date })));
 				continue;
 			}
-			for (const problem of problems) {
+			for (const problem of [...current, ...earlier.map((u) => u.problem)]) {
 				reported[keyOf(email, problem)] = run.date;
 				sent.add(problem);
 			}
 		}
-		if (sent.size > 0) await alertsRef().set({ reported });
+		await alertsRef().set({ reported, unsent: unsent.slice(-MAX_UNSENT) });
 		return sent.size;
 	} catch (err) {
 		console.error(`Could not report the daily job's problems: ${String(err)}`);

@@ -175,7 +175,7 @@ the emails sent, and any errors and warnings. Check that document if fees or ema
 
 Errors and warnings are also logged and emailed to every admin user: an error at most once a day, an
 unchanged warning once a week (`_jobs/daily-alerts` remembers what was sent). Nothing is emailed when
-the job does not run at all; Cloud Scheduler's own logs show that.
+the job does not run, or stops partway through; Cloud Scheduler's own logs show that.
 
 The route accepts `Authorization: Bearer <JOBS_SECRET>` or a signed-in admin, and answers 401 to
 everyone else. To run it by hand, sign in as an admin and run

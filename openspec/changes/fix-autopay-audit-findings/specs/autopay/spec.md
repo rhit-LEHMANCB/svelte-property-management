@@ -49,3 +49,22 @@ The system SHALL handle a failed autopay charge by trying the next enrolled tena
 #### Scenario: Email problems
 - **WHEN** a failure email cannot be sent
 - **THEN** it is retried on the next run with the existing claim pattern and the charging is unaffected
+
+### Requirement: Late fees and autopay
+The system SHALL NOT charge a late fee on a lease while an autopay charge for it is pending, or paid at Stripe and not recorded yet.
+
+#### Scenario: Pending ACH
+- **WHEN** an ACH autopay charge is pending when the grace period ends
+- **THEN** the daily job charges no late fee on the lease that run
+
+#### Scenario: Paid but its event was lost
+- **WHEN** an autopay charge was paid but no event has recorded it when the grace period ends
+- **THEN** the daily job charges no late fee on the lease that run
+
+#### Scenario: Pending charge fails
+- **WHEN** the pending charge later fails
+- **THEN** the usual late-fee rules apply from the next run, using the payments actually recorded
+
+#### Scenario: Charge settles
+- **WHEN** the pending charge settles and is recorded
+- **THEN** the month is paid on time and no late fee is charged

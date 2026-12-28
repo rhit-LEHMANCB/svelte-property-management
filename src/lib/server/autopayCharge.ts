@@ -485,11 +485,17 @@ async function chargeLease(
 	}
 }
 
-/** Whether any autopay charge on the lease is still pending (ACH settling). Read inside a transaction. */
+/**
+ * Whether any autopay charge on the lease is on its way: pending (ACH settling), or paid at Stripe
+ * but not recorded yet. Read inside a transaction.
+ */
 export async function hasPendingCharge(
 	leaseRef: DocumentReference,
 	read: (query: Query) => Promise<QuerySnapshot>
 ) {
-	const snapshot = await read(chargesRef(leaseRef).where('state', '==', 'pending'));
-	return !snapshot.empty;
+	const snapshot = await read(chargesRef(leaseRef).where('state', 'in', ['pending', 'succeeded']));
+	return snapshot.docs.some((doc) => {
+		const charge = doc.data() as ChargeRecord;
+		return charge.state === 'pending' || !charge.recordedAt;
+	});
 }

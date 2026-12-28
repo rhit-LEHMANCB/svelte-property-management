@@ -600,6 +600,24 @@ describe('billing-jobs: Problems reach the admins', () => {
 		error.mockRestore();
 	});
 
+	it('Scenario: Report cannot be sent: a problem gone by the next run is still reported, once', async () => {
+		setup();
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		services.sendEmail.mockRejectedValue(new Error('provider down'));
+		setNow('2026-11-07');
+		expect((await run()).status).toBe(500);
+		services.sendEmail.mockReset();
+		services.sendEmail.mockResolvedValue(undefined);
+		setNow('2026-11-08');
+		expect(await run()).toMatchObject({ status: 200, json: { errors: 0, warnings: 0 } });
+		expect(alerts()).toHaveLength(1);
+		expect(alerts()[0].text).toContain('provider down (from the run on 2026-11-07)');
+		setNow('2026-11-09');
+		await run();
+		expect(alerts()).toHaveLength(1);
+		error.mockRestore();
+	});
+
 	it('Scenario: Whole run fails: the admins are emailed and the response is 500', async () => {
 		setup();
 		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);

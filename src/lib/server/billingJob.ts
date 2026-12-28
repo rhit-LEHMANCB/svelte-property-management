@@ -128,8 +128,8 @@ async function chargeLateFees(
 		const before = computeLedger({ lease, ...records, now });
 		const charged: ChargedFee[] = [];
 		const lateFees = { ...records.lateFees };
-		// While an autopay charge or a one-time bank payment is settling (ACH takes days), the lease is
-		// not charged late fees. Once it settles, the payment is dated when it started; if it fails,
+		// While an autopay charge or a one-time bank payment is on its way (ACH takes days, and a paid
+		// charge waits for its webhook event), the lease is not charged late fees. Once it settles, the payment is dated when it started; if it fails,
 		// fees resume next run.
 		const read = (query: Query) => tx.get(query);
 		const settling =

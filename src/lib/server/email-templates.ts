@@ -239,7 +239,7 @@ Lehman Family LLC`
 /** Autopay tried the most times it will for a due date and stopped. */
 export const renderAutopayGaveUpEmail = (failure: AutopayFailure): EmailContent => {
 	const subject = 'Autopay stopped for this payment';
-	const intro = `Autopay tried several times and could not charge ${money(failure.amountCents)} to your ${failure.method} for your lease at ${failure.address} (last error: ${failure.reason}). It will not try again before your next due date, so please pay on the payment page. Autopay stays on for your next due date.`;
+	const intro = `Autopay tried several times and could not charge ${money(failure.amountCents)} to your ${failure.method} for your lease at ${failure.address} (last error: ${failure.reason}). It will not try this payment again before your next due date, so please pay on the payment page. Autopay stays on for your next due date.`;
 	return {
 		subject,
 		html: layout(subject, intro, 'Make a payment', failure.link),
