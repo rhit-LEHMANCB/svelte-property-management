@@ -122,24 +122,44 @@ export const chargeId = (cycleKey: string, uid: string) => `${cycleKey}_${uid}`;
  * What is due on a lease by `today`: late fees, the deposit and rent whose due dates have come.
  * Rent payable early (counted 7 days before its due date) is not due yet.
  */
-export function dueNow(ledger: Ledger): { cycleKey: string | null; dueCents: number } {
+export function dueNow(ledger: Ledger): {
+	/** The latest due date reached. */
+	cycleKey: string | null;
+	/** The latest rent or deposit due date reached, or null when only late fees are owed. */
+	scheduledKey: string | null;
+	dueCents: number;
+} {
 	const today = ledger.today;
 	const items = [
-		...ledger.lateFees.map((f) => ({ dueDate: f.dueDate, owedCents: f.owedCents })),
+		...ledger.lateFees.map((f) => ({ dueDate: f.dueDate, owedCents: f.owedCents, isFee: true })),
 		...(ledger.deposit.owedCents > 0
-			? [{ dueDate: ledger.deposit.dueDate ?? today, owedCents: ledger.deposit.owedCents }]
+			? [
+					{
+						dueDate: ledger.deposit.dueDate ?? today,
+						owedCents: ledger.deposit.owedCents,
+						isFee: false
+					}
+				]
 			: []),
-		...ledger.rent.map((r) => ({ dueDate: r.dueDate, owedCents: r.owedCents }))
+		...ledger.rent.map((r) => ({ dueDate: r.dueDate, owedCents: r.owedCents, isFee: false }))
 	].filter((item) => item.owedCents > 0 && item.dueDate <= today);
 	const dueCents = Math.min(
 		ledger.totalCents,
 		items.reduce((sum, item) => sum + item.owedCents, 0)
 	);
-	if (dueCents <= 0) return { cycleKey: null, dueCents: 0 };
+	if (dueCents <= 0) return { cycleKey: null, scheduledKey: null, dueCents: 0 };
 	// The latest due date reached: a new due date starts a new cycle of attempts, so a cycle that
 	// gave up does not stop autopay for later due dates.
-	const cycleKey = items.map((item) => item.dueDate).sort()[items.length - 1];
-	return { cycleKey, dueCents };
+	const latest = (of: typeof items) =>
+		of
+			.map((item) => item.dueDate)
+			.sort()
+			.at(-1) ?? null;
+	return {
+		cycleKey: latest(items),
+		scheduledKey: latest(items.filter((item) => !item.isFee)),
+		dueCents
+	};
 }
 
 /** Money already on its way: a pending charge, or a paid one the webhook has not recorded yet. */
@@ -150,6 +170,8 @@ export const inFlightCents = (charges: ChargeRecord[]) =>
 
 export type PlannedCharge = {
 	uid: string;
+	/** The due date the charge is for: the plan's, or an earlier one whose attempts continue. */
+	cycleKey: string;
 	/** 1 for the first try for this due date, up to MAX_ATTEMPTS. */
 	attempt: number;
 	amountCents: number;
@@ -179,7 +201,7 @@ export function planAutopay(input: {
 	otherInFlightCents?: number;
 }): AutopayPlan {
 	const { ledger, charges, today } = input;
-	const { cycleKey, dueCents } = dueNow(ledger);
+	const { cycleKey, scheduledKey, dueCents } = dueNow(ledger);
 	if (!cycleKey) return { cycleKey: null, charges: [] };
 
 	// A live claim belongs to another run that may be charging right now: count it as in flight.
@@ -196,7 +218,13 @@ export function planAutopay(input: {
 		.sort(byEnrollmentOrder);
 	for (const enrollment of enrollments) {
 		if (remaining < MIN_CHARGE_CENTS) break;
-		const record = charges.find((c) => c.cycleKey === cycleKey && c.uid === enrollment.uid);
+		const recordFor = (key: string | null) =>
+			charges.find((c) => c.cycleKey === key && c.uid === enrollment.uid);
+		// A late fee added for rent autopay could not collect is not a new due date for that rent: an
+		// unfinished charge keeps its attempts (and stays stopped once it gave up).
+		const scheduled = recordFor(scheduledKey);
+		const unfinished = scheduled && !['succeeded', 'pending'].includes(scheduled.state);
+		const record = unfinished ? scheduled : recordFor(cycleKey);
 		let attempt = 1;
 		if (record) {
 			if (record.state === 'succeeded' || record.state === 'pending' || record.state === 'gave-up')
@@ -212,7 +240,12 @@ export function planAutopay(input: {
 		}
 		const amountCents = Math.min(enrollment.amountCents ?? remaining, remaining);
 		if (amountCents < MIN_CHARGE_CENTS) continue;
-		planned.push({ uid: enrollment.uid, attempt, amountCents });
+		planned.push({
+			uid: enrollment.uid,
+			cycleKey: record?.cycleKey ?? cycleKey,
+			attempt,
+			amountCents
+		});
 		remaining -= amountCents;
 	}
 	return { cycleKey, charges: planned };
