@@ -42,4 +42,4 @@
 
 ## 8. Integration
 
-- [ ] 8.1 Run `npm run lint`, `npm run check`, `npm test`, `npm run test:e2e`, `npm run build` and `npm run check:server`; verify all pass
+- [x] 8.1 Run `npm run lint`, `npm run check`, `npm test`, `npm run test:e2e`, `npm run build` and `npm run check:server`; verify all pass
