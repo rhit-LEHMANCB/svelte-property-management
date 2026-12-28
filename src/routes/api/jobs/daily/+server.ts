@@ -38,7 +38,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			feesCharged: summary.feesCharged.length,
 			autopayCharges: summary.autopayCharges.length,
 			emailsSent: summary.emailsSent.length,
-			errors: summary.errors.length
+			errors: summary.errors.length,
+			warnings: summary.warnings.length
 		},
 		{ status: summary.errors.length > 0 ? 500 : 200 }
 	);

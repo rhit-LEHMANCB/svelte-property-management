@@ -8,6 +8,7 @@ import {
 } from 'firebase-admin/firestore';
 import { PUBLIC_FRONTEND_URL } from '$env/static/public';
 import { adminDB } from './admin';
+import { adminEmails } from './adminEmails';
 import { addDays } from './billing';
 import { sendEmail } from './email';
 import { renderBankPaymentFailedAdminEmail, renderBankPaymentFailedEmail } from './email-templates';
@@ -284,10 +285,7 @@ export async function sendBankFailureEmails(
 		errors.push(`tenant email: ${err instanceof Error ? err.message : String(err)}`)
 	);
 	await deliver('admins', async () => {
-		const admins = await adminDB.collection('users').where('permissions', '==', 'admin').get();
-		const emails = admins.docs
-			.map((doc) => doc.data().email as string | undefined)
-			.filter((email): email is string => Boolean(email));
+		const emails = await adminEmails();
 		if (emails.length === 0) throw new Error('no admin user has an email address');
 		const content = renderBankPaymentFailedAdminEmail({
 			...details,

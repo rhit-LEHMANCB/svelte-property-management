@@ -372,6 +372,25 @@ describe('autopay: Failures and retries', () => {
 		expect(invoices()[4].metadata).toMatchObject({ cycleKey: '2026-12-01', rentCents: '200000' });
 	});
 
+	it('Scenario: Late fee after giving up: the fee does not restart the attempts; the next due date does', async () => {
+		setup();
+		enroll('t1');
+		for (let i = 0; i < 4; i++) declineOnce();
+		for (const day of ['01', '02', '03', '04', '05', '06', '07', '08']) {
+			await runOn(`2026-11-${day}`);
+		}
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+		expect(invoices()).toHaveLength(4);
+
+		await runOn('2026-12-01');
+		expect(invoices()).toHaveLength(5);
+		expect(invoices()[4].metadata).toMatchObject({
+			cycleKey: '2026-12-01',
+			rentCents: '200000',
+			lateFeeCents: '5000'
+		});
+	});
+
 	it('Scenario: Paid by hand meanwhile: no retry', async () => {
 		setup();
 		enroll('t1');
@@ -460,9 +479,11 @@ describe('autopay: Pending and settled state, late fees', () => {
 		await runOn('2026-11-07');
 		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
 		expect(charge('2026-11-01_t1')).toBeDefined();
-		// The new cycle (the late fee's due date) charges rent and fee together.
+		// The retry is still for November's due date, and now includes the late fee.
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded', attempts: 2 });
+		expect(charge('2026-11-07_t1')).toBeUndefined();
 		expect(invoices()[1].metadata).toMatchObject({
-			cycleKey: '2026-11-07',
+			cycleKey: '2026-11-01',
 			rentCents: '100000',
 			lateFeeCents: '5000'
 		});
@@ -597,6 +618,116 @@ describe('autopay: review fixes', () => {
 			error: 'The account is closed.'
 		});
 		expect(emails()).toContainEqual(['t1@example.com', 'Your autopay payment did not go through']);
+	});
+
+	const warningsOn = (day: string) =>
+		(db.peek(`_jobs/daily/runs/${day}`) as { runs: { warnings: string[] }[] }).runs.at(-1)!
+			.warnings;
+
+	it('Scenario: Paid but not recorded: a pending charge Stripe says is paid is reported and left pending', async () => {
+		setup({ lateFee: 0 });
+		enroll('t1', null, 'us_bank_account');
+		processing();
+		await runOn('2026-11-01');
+		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_auto_1', status: 'paid' });
+		await runOn('2026-11-02');
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'pending' });
+		expect(warningsOn('2026-11-02')).toEqual([
+			expect.stringContaining('autopay invoice in_auto_1 was paid at Stripe but is not recorded')
+		]);
+		expect(invoices()).toHaveLength(1);
+	});
+
+	it('Scenario: Paid but not recorded: a card charge whose payment event was lost is reported', async () => {
+		setup({ lateFee: 0 });
+		enroll('t1');
+		await runOn('2026-11-01');
+		expect(warningsOn('2026-11-01')).toEqual([]);
+		await runOn('2026-11-02');
+		expect(warningsOn('2026-11-02')).toEqual([
+			expect.stringContaining('autopay invoice in_auto_1 was paid at Stripe but is not recorded')
+		]);
+
+		expect(invoices()).toHaveLength(1);
+
+		// Once the event is resent, the warning stops.
+		await send(invoiceEvent('invoice.payment_succeeded'));
+		await runOn('2026-11-03');
+		expect(warningsOn('2026-11-03')).toEqual([]);
+	});
+
+	it('Scenario: Paid but not recorded: no late fee, and the rent is not charged again', async () => {
+		setup();
+		enroll('t1');
+		await runOn('2026-11-01');
+		await runOn('2026-11-07');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
+		expect(invoices()).toHaveLength(1);
+	});
+
+	/** A run died after telling Stripe to pay t1's invoice and before saving how that ended. */
+	const crashedClaim = () =>
+		db.seed('leases/lease-1/autopay_charges/2026-11-01_t1', {
+			uid: 't1',
+			cycleKey: '2026-11-01',
+			state: 'claimed',
+			claimToken: 'dead-run',
+			attempts: 1,
+			lastAttemptDay: '2026-11-01',
+			claimedAt: '2026-11-01T11:00:00.000Z',
+			amountCents: 100000,
+			feeCents: 0,
+			invoiceId: 'in_left',
+			recordedAt: null
+		});
+
+	it('Scenario: Crashed run: a bank payment left processing is marked pending, and nobody else is charged for it', async () => {
+		setup({ graceDays: 0 });
+		// t1 turned autopay off after the crash; t2 must not be charged for what t1 is paying.
+		enroll('t2');
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockResolvedValue({
+			id: 'in_left',
+			status: 'open',
+			payment_intent: { status: 'processing' }
+		});
+		await runOn('2026-11-02');
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'pending' });
+		await runOn('2026-11-03');
+		expect(invoices()).toHaveLength(0);
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
+		const { runs } = db.peek('_jobs/daily/runs/2026-11-02') as {
+			runs: { autopayCharges: unknown[] }[];
+		};
+		expect(runs[0].autopayCharges).toEqual([
+			expect.objectContaining({ uid: 't1', amountCents: 100000, outcome: 'pending' })
+		]);
+	});
+
+	it('Scenario: Crashed run: an unpaid charge does not hold off late fees for good', async () => {
+		setup({ graceDays: 0 });
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_left', status: 'void' });
+		await runOn('2026-11-02');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
+		await runOn('2026-11-05');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+	});
+
+	it('Scenario: Paid but not recorded: a paid charge left by a crashed run is reported after autopay is turned off, with no late fee', async () => {
+		setup({ graceDays: 0 });
+		// t1 turned autopay off after the crash; t2 must not be charged for what t1 paid.
+		enroll('t2');
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_left', status: 'paid' });
+		await runOn('2026-11-02');
+		await runOn('2026-11-03');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded' });
+		expect(warningsOn('2026-11-02')).toEqual([
+			expect.stringContaining('autopay invoice in_left was paid at Stripe but is not recorded')
+		]);
+		expect(invoices()).toHaveLength(0);
 	});
 
 	it('a pending charge Stripe still shows as processing is left alone', async () => {

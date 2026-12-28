@@ -150,7 +150,9 @@ what has been recorded against it; nothing is written by a scheduled job.
   amount cap (`leases/{id}/autopay/{uid}`). The daily job charges enrolled tenants in enrollment
   order when money is due, never more than is owed, and keeps one record per due date and tenant in
   `leases/{id}/autopay_charges/{dueDate}_{uid}` (`claimed`, `pending`, `succeeded`, `failed`,
-  `gave-up`). A declined charge moves to the next tenant and is retried on the next 3 daily runs.
+  `gave-up`). A declined charge moves to the next tenant and is retried on the next 3 daily runs. A
+  late fee added meanwhile joins those retries but does not restart them (it has its own only when
+  nothing else is owed); the next rent or deposit due date does, and charges everything overdue.
   While a charge is `pending` (ACH settling), the lease is not charged late fees. Stripe dashboard
   steps are in [docs/stripe-setup.md](docs/stripe-setup.md#autopay).
 
@@ -169,7 +171,11 @@ what has been recorded against it; nothing is written by a scheduled job.
 
 It sends every email once (records in `leases/{id}/notices`). Only one run proceeds at a time (lock
 in `_jobs/daily`). Each run appends a summary to `_jobs/daily/runs/{YYYY-MM-DD}`: the fees charged,
-the emails sent and any errors. Check that document if fees or emails seem missing.
+the emails sent, and any errors and warnings. Check that document if fees or emails seem missing.
+
+Errors and warnings are also logged and emailed to every admin user: an error at most once a day, an
+unchanged warning once a week (`_jobs/daily-alerts` remembers what was sent). Nothing is emailed when
+the job does not run, or stops partway through; Cloud Scheduler's own logs show that.
 
 The route accepts `Authorization: Bearer <JOBS_SECRET>` or a signed-in admin, and answers 401 to
 everyone else. To run it by hand, sign in as an admin and run

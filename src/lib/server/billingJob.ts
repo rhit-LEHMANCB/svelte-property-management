@@ -37,6 +37,7 @@ import {
 	type EmailContent,
 	type ReminderItem
 } from './email-templates';
+import { reportJobProblems } from './jobAlerts';
 import { businessToday, leaseStatus, type LeaseDoc } from './leaseDates';
 import { propertyAddress } from './leases';
 
@@ -67,6 +68,8 @@ export type JobSummary = {
 	errors: string[];
 	/** Things a retry cannot fix (a tenant with no email address); they do not fail the run. */
 	warnings: string[];
+	/** How many of the errors and warnings this run emailed to the admins. */
+	problemsEmailed: number;
 };
 
 export type JobResult = { kind: 'busy' } | { kind: 'done'; summary: JobSummary };
@@ -125,12 +128,13 @@ async function chargeLateFees(
 		const before = computeLedger({ lease, ...records, now });
 		const charged: ChargedFee[] = [];
 		const lateFees = { ...records.lateFees };
-		// While an autopay charge or a one-time bank payment is settling (ACH takes days), the lease is
-		// not charged late fees. Once it settles, the payment is dated when it started; if it fails,
+		// While an autopay charge or a one-time bank payment is on its way (ACH takes days, and a paid
+		// charge waits for its webhook event), the lease is not charged late fees. Once it settles, the payment is dated when it started; if it fails,
 		// fees resume next run.
 		const read = (query: Query) => tx.get(query);
 		const settling =
-			(await hasPendingCharge(leaseRef, read)) || (await hasPendingBankPayment(leaseRef, read));
+			(await hasPendingCharge(leaseRef, read, businessToday(now))) ||
+			(await hasPendingBankPayment(leaseRef, read));
 		for (const fee of settling ? [] : before.unchargedLateFees) {
 			const record: LateFeeRecord = {
 				amount: fee.amountCents / 100,
@@ -323,6 +327,8 @@ function noticesFor(
 	return notices;
 }
 
+const readLeases = async () => (await adminDB.collection('leases').get()).docs;
+
 export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promise<JobResult> {
 	const token = `${runBy}:${randomUUID()}`;
 	if (!(await takeLock(now, token))) return { kind: 'busy' };
@@ -336,10 +342,17 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 		autopayCharges: [],
 		emailsSent: [],
 		errors: [],
-		warnings: []
+		warnings: [],
+		problemsEmailed: 0
 	};
 	try {
-		const leaseDocs = (await adminDB.collection('leases').get()).docs;
+		const leaseDocs = await readLeases().catch((err) => {
+			// Nothing ran: an error like any other, so it is stored, reported and answered with a 500.
+			summary.errors.push(
+				`could not read the leases: ${err instanceof Error ? err.message : String(err)}`
+			);
+			return [];
+		});
 		for (const doc of leaseDocs) {
 			try {
 				const result = await chargeLateFees(doc.ref, now);
@@ -393,6 +406,7 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 			// A long run keeps its lock, so a scheduler retry does not start a second run meanwhile.
 			await extendLock(token).catch(() => undefined);
 		}
+		summary.problemsEmailed = await reportJobProblems(summary);
 	} finally {
 		summary.finishedAt = new Date().toISOString();
 		await adminDB
@@ -408,6 +422,9 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 	}
 	if (summary.errors.length > 0) {
 		console.error(`Daily billing job finished with errors: ${summary.errors.join('; ')}`);
+	}
+	if (summary.warnings.length > 0) {
+		console.warn(`Daily billing job finished with warnings: ${summary.warnings.join('; ')}`);
 	}
 	return { kind: 'done', summary };
 }
