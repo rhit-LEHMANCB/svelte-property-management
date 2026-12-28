@@ -36,10 +36,7 @@
 			<div class="min-w-0 flex-1 space-y-1 text-sm wrap-anywhere">
 				<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
 					<strong>{payment.method}</strong>
-					{#if payment.voided}<span
-							class="badge bg-error-50 text-error-950 dark:bg-error-950 dark:text-error-50"
-							>Void</span
-						>{/if}
+					{#if payment.voided}<span class="badge tint-error">Void</span>{/if}
 					<span class="opacity-80">{payment.day ? shortDay(payment.day) : 'Date not recorded'}</span
 					>
 				</div>
