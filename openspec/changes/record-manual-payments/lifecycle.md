@@ -1,7 +1,7 @@
 # Lifecycle: record-manual-payments
 
 - Branch: `record-manual-payments`
-- Stage: 4 Review
+- Stage: 5 Ship to develop
 - Review round: 3 of 5 (passed)
 - QA cycle: 0 of 3
 - Started: 2026-12-28
@@ -89,6 +89,8 @@ Differences from the design, on purpose:
 - With several leases on `/payment`, each history group also shows the lease's dates, because two leases can have the same address.
 - "held" is left out of a lease's deposit line when nothing is held, as in the mockup.
 - The contrast helper skips radio buttons and checkboxes: it was measuring their `value`, which is never drawn.
+
+Local checks before shipping (2026-12-28): type check, ESLint and Prettier clean; 583 handler and 331 unit tests pass; e2e 207 pass, 1 fails (`app-platform.spec.ts:144`, the failure accepted at Gate A; CI decides). The e2e run was on the code after review round 2; CI runs it on the final code. `npm run build` alone needs environment values this machine lacks and `npm run check:server` has a Windows path bug (issue 119), so CI covers both.
 
 ## Review rounds
 - Round 1 (2026-12-28): 0 blockers, 0 majors, 4 minors, 1 nit; all fixed. Same-moment older parts of one month are added up (a duplicate list key would have broken the page); a cleared date is no longer refilled with today; a retry with edited fields is refused instead of silently dropped; test added for a crashed autopay claim resumed across the metadata change; the waiver that outlives another voided payment is written down as intended.
