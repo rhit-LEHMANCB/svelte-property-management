@@ -226,7 +226,7 @@ test.describe('manual payments', () => {
 
 		await expect(dialog).toHaveCount(0);
 		await expect(page.getByText('Payment voided.')).toBeVisible();
-		await expect(check).toContainText(/Voided by Ada Admin on .+: Check returned/);
+		await expect(check).toContainText(/Voided by Ada Admin on[^:]+: Check returned/);
 		await expect(page.getByRole('button', { name: /^Void/ })).toHaveCount(0);
 		await expect(page.locator('[data-card]').filter({ hasText: 'Balance' })).toContainText(
 			'$1,575.00'
@@ -362,7 +362,7 @@ test.describe('manual payments', () => {
 		await signIn(page, SAM);
 		await page.goto('/payment');
 		const html = await page.content();
-		const data = await (await page.request.get('/payment/__data.json')).text();
+		const data = await page.evaluate(async () => (await fetch('/payment/__data.json')).text());
 		for (const source of [html, data]) {
 			expect(source).toContain('Check returned');
 			expect(source).not.toMatch(/1042|Dropped off|Ada|e2e-admin/);
@@ -370,7 +370,7 @@ test.describe('manual payments', () => {
 		const check = payments(page).first();
 		await expect(check).toContainText(/^\s*Check\s+Void\s+Feb 4, 2025/);
 		await expect(check).toContainText('Paid by Alex Rivera');
-		await expect(check).toContainText(/Voided on .+: Check returned/);
+		await expect(check).toContainText(/Voided on[^:]+: Check returned/);
 		await expect(page.getByRole('button', { name: 'Open the Stripe portal' })).toBeVisible();
 	});
 

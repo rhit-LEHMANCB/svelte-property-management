@@ -80,6 +80,16 @@ Run 2026-12-28 on Windows. GitHub backend: `gh`.
 
 **Overlap:** open PR 200 (`fix/autopay-audit-findings`) edits `autopayCharge.ts`, `email-templates.ts`, `bankPayments.ts` and their tests, which this change also touches. If it merges first, merge `origin/develop` into this branch before the review stage.
 
+## Implementation notes
+
+Differences from the design, on purpose:
+
+- Task 6.1 asked for component tests of `RecordPaymentDialog`. Component tests here only render on the server, where the form's preview never runs, so the dialog is tested in the browser instead (`tests/e2e/specs/manual-payments.spec.ts`: split, waive box, field errors, 409 review, in-flight warning, failed save). `PaymentHistory` has component tests.
+- The late-fee line of the void dialog names the month only when a payment waived more than one fee.
+- With several leases on `/payment`, each history group also shows the lease's dates, because two leases can have the same address.
+- "held" is left out of a lease's deposit line when nothing is held, as in the mockup.
+- The contrast helper skips radio buttons and checkboxes: it was measuring their `value`, which is never drawn.
+
 ## Review rounds
 (none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
 

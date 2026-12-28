@@ -74,9 +74,12 @@ export async function contrastViolations(page: Page): Promise<string[]> {
 		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
 			if (n.textContent?.trim() && n.parentElement) elements.add(n.parentElement);
 		}
-		document.querySelectorAll('input:not([type=hidden]), select, textarea').forEach((e) => {
-			if ((e as HTMLInputElement).value) elements.add(e);
-		});
+		// A radio button's or checkbox's value is never drawn, so there is no text to measure.
+		document
+			.querySelectorAll('input:not([type=hidden], [type=radio], [type=checkbox]), select, textarea')
+			.forEach((e) => {
+				if ((e as HTMLInputElement).value) elements.add(e);
+			});
 
 		const failures: string[] = [];
 		for (const el of elements) {
