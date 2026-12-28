@@ -15,10 +15,12 @@
 		children: Snippet;
 	} = $props();
 
+	// Not Skeleton's preset-tonal-*: its light/dark pairs are worked out on <html>, above the theme on
+	// <body>, so they come out grey.
 	const preset = {
-		warning: 'preset-tonal-warning',
-		error: 'preset-tonal-error',
-		info: 'preset-tonal-primary'
+		warning: 'bg-warning-50 text-warning-950 dark:bg-warning-950 dark:text-warning-50',
+		error: 'bg-error-50 text-error-950 dark:bg-error-950 dark:text-error-50',
+		info: 'bg-primary-50 text-primary-950 dark:bg-primary-950 dark:text-primary-50'
 	};
 </script>
 

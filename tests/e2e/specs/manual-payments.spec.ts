@@ -252,7 +252,7 @@ test.describe('manual payments', () => {
 		await amount.fill('600');
 		await dialog.getByLabel('Pays for').selectOption('Late fees only');
 		await dialog.getByLabel('Date received').fill('2999-01-01');
-		await expect(amount).toHaveAccessibleDescription(/Enter an amount/);
+		await expect(amount).toHaveAccessibleDescription('At most $75.00 is owed for late fees.');
 		await expect(dialog.getByLabel('Date received')).toHaveAccessibleDescription(
 			'The date cannot be in the future.'
 		);
@@ -495,6 +495,11 @@ test.describe('manual payments', () => {
 			await page.getByRole('button', { name: /^Void/ }).click();
 			await dialog.getByRole('button', { name: 'Void payment' }).click();
 			await expect(dialog.getByLabel('Reason')).toHaveAccessibleDescription('Enter a reason.');
+			// The warning has the theme's color, not the neutral grey its chroma of 0 would give.
+			const color = await dialog
+				.locator('[data-notice="warning"]')
+				.evaluate((el) => getComputedStyle(el).backgroundColor);
+			expect(color).toMatch(/^oklch\(\S+ 0?\.\d*[1-9]/);
 			await fits();
 			expect(await contrastViolations(page)).toEqual([]);
 			await dialog.getByLabel('Reason').fill('Check returned');

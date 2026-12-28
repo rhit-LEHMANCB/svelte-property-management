@@ -384,16 +384,18 @@ export async function previewManualPayment(
 		errors,
 		split: null
 	};
-	if (!errors.amount && !errors.receivedDate && !errors.applyTo) {
+	if (!errors.amount && !errors.applyTo) {
 		const result = planManualPayment({
 			lease,
 			records,
 			now,
 			...input,
+			// Without a usable date there is no split, but an amount that is too much is still reported.
+			receivedDate: errors.receivedDate ? today : input.receivedDate,
 			waiveFees: body.waiveFees !== false
 		});
 		if ('error' in result) errors.amount = result.error;
-		else preview.split = result.plan.split;
+		else if (!errors.receivedDate) preview.split = result.plan.split;
 	}
 	return preview;
 }

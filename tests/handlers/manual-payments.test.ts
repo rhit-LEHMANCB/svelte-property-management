@@ -196,6 +196,20 @@ describe('manual-payments: validation', () => {
 		}
 	});
 
+	it('an amount that is too much is reported next to a bad date', async () => {
+		setup({ deposit: { amount: 500, dueDate: '2026-11-01' } });
+		const { errors, split } = (
+			await preview({ ...check, amount: 600, applyTo: 'deposit', receivedDate: '2026-12-24' })
+		).json;
+		expect(errors).toEqual({
+			amount: 'At most $500.00 is owed for the deposit.',
+			receivedDate: 'The date cannot be in the future.'
+		});
+		expect(split).toBeNull();
+		// Without a usable date nothing is split, even when the amount is fine.
+		expect((await preview({ ...check, receivedDate: '' })).json.split).toBeNull();
+	});
+
 	it('Scenario: Future date, in the business time zone; and other bad dates', async () => {
 		setup();
 		// 2 a.m. UTC on the 11th is still the 10th in Indianapolis.

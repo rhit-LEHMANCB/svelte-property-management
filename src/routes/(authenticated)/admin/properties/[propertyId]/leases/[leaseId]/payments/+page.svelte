@@ -1,7 +1,5 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { IconCash } from '@tabler/icons-svelte';
-	import EmptyState from '$lib/Components/DataList/EmptyState.svelte';
 	import LeaseBalance from '$lib/Components/Leases/LeaseBalance.svelte';
 	import PaymentHistory from '$lib/Components/Payments/PaymentHistory.svelte';
 	import RecordPaymentDialog from '$lib/Components/Payments/RecordPaymentDialog.svelte';
@@ -59,9 +57,12 @@
 	</Card>
 	<Card as="section" title="Payment history">
 		{#if data.payments.length === 0}
-			<EmptyState icon={IconCash} title="No payments yet">
-				Online payments appear here on their own. Record checks and cash with "Record payment".
-			</EmptyState>
+			<div class="space-y-1 p-8 text-center">
+				<p class="font-bold">No payments yet</p>
+				<p class="opacity-80">
+					Online payments appear here on their own. Record checks and cash with "Record payment".
+				</p>
+			</div>
 		{:else}
 			<PaymentHistory payments={data.payments} onVoid={voidPayment} />
 		{/if}
