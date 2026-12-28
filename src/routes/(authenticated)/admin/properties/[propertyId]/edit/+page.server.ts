@@ -8,7 +8,7 @@ import { PUBLIC_FB_STORAGE_BUCKET } from '$env/static/public';
 import { FieldValue } from 'firebase-admin/firestore';
 import type { PhotoItem } from '../../../../../../app';
 import { getAdminUserDataOrError, getUserIdOrError } from '$lib/server/authHelpers';
-import { listPropertyLeases } from '$lib/server/leases';
+import { listPropertyLeases, propertyAddress } from '$lib/server/leases';
 
 export const load = (async (event) => {
 	const userId = getUserIdOrError(event.locals.userID);
@@ -28,6 +28,7 @@ export const load = (async (event) => {
 	return {
 		form,
 		photos,
+		address: propertyAddress(propertyData),
 		leases: await listPropertyLeases(event.params.propertyId)
 	};
 }) satisfies PageServerLoad;

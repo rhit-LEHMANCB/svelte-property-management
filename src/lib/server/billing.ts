@@ -10,15 +10,30 @@ import { BUSINESS_TIME_ZONE, monthsOwed, MONTH_NAMES, type MonthKey } from './pa
 /** Something Firestore stored as a date: a Timestamp (admin SDK or the test fake), a Date or an ISO string. */
 export type StoredDate = { toDate(): Date } | Date | string;
 
-export type RentTransaction = { date?: StoredDate; amount?: number; fee?: number };
+/** Which payment a transaction is part of, who made it and how. Absent on older ones. */
+export type PaymentTags = {
+	/** The Stripe invoice of an online payment. */
+	invoiceId?: string | null;
+	/** The `manual_payments` document of a payment an admin recorded. */
+	manualPaymentId?: string;
+	payerUid?: string;
+	method?: string;
+};
+
+export type RentTransaction = PaymentTags & {
+	date?: StoredDate;
+	amount?: number;
+	fee?: number;
+	/** An amount carried over from before transactions were the record. */
+	legacy?: boolean;
+};
 export type MonthEntry = { remainingBalance?: number; transactions?: RentTransaction[] };
 /** A `payment_history/{year}` document: month name -> entry. */
 export type HistoryYear = Record<string, MonthEntry | undefined> | undefined;
 
-export type PaymentTransaction = {
+export type PaymentTransaction = PaymentTags & {
 	date: StoredDate;
 	amount: number;
-	invoiceId?: string;
 	fee?: number;
 };
 
@@ -38,6 +53,8 @@ export type LateFeeRecord = {
 	transactions?: PaymentTransaction[];
 	waivedAt?: string;
 	waivedBy?: string;
+	/** The manual payment this fee was waived with; voiding that payment restores the fee. */
+	waivedByPayment?: string;
 };
 
 export type Deduction = { amount: number; reason: string };
@@ -117,7 +134,7 @@ export function monthCharge(
 export const rentDueDate = (lease: Pick<LeaseTerms, 'startDate'>, month: MonthKey) =>
 	month.key === monthOf(lease.startDate) ? lease.startDate : `${month.key}-01`;
 
-const monthKeyOf = (key: string): MonthKey => {
+export const monthKeyOf = (key: string): MonthKey => {
 	const [year, month] = key.split('-').map(Number);
 	return { year, month, monthName: MONTH_NAMES[month - 1], key };
 };
@@ -131,7 +148,8 @@ const MONTH_KEY = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const isCharged = (record: LateFeeRecord | undefined) =>
 	Boolean(record && (record.chargedAt || record.waivedAt || (record.paid ?? 0) > 0));
 
-const sumCents = (transactions: { amount?: number }[] | undefined) =>
+/** The total of stored transactions, in cents. */
+export const sumCents = (transactions: { amount?: number }[] | undefined) =>
 	(transactions ?? []).reduce(
 		(sum, t) =>
 			sum + (typeof t.amount === 'number' && Number.isFinite(t.amount) ? toCents(t.amount) : 0),
@@ -154,7 +172,7 @@ export function monthPaidCents(entry: MonthEntry | undefined, rentCents: number)
 }
 
 /** Paid toward a month on or before `day` (legacy entries without dated transactions count as on time). */
-function monthPaidByCents(entry: MonthEntry | undefined, rentCents: number, day: string) {
+export function monthPaidByCents(entry: MonthEntry | undefined, rentCents: number, day: string) {
 	if (!entry) return 0;
 	if (sumCents(entry.transactions) === 0) return monthPaidCents(entry, rentCents);
 	return sumCents(

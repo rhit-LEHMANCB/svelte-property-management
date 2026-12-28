@@ -7,18 +7,20 @@
 	import { refresh } from '$lib/Hooks/refresh';
 	import { page } from '$app/state';
 	import { Tabs } from '@skeletonlabs/skeleton-svelte';
-	import { getToastStore } from '$lib/ui';
+	import { getModalStore, getToastStore } from '$lib/ui';
 	import { IconFileText, IconInfoCircle, IconPhoto, IconPlus } from '@tabler/icons-svelte';
 	import type { PhotoItem } from '../../../../../../app';
 	import EmptyState from '$lib/Components/DataList/EmptyState.svelte';
 	import PageHeader from '$lib/Components/Shell/PageHeader.svelte';
 	import PageBody from '$lib/Components/Shell/PageBody.svelte';
 	import Card from '$lib/Components/Shell/Card.svelte';
+	import RecordPaymentDialog from '$lib/Components/Payments/RecordPaymentDialog.svelte';
 	import LeaseBilling from '$lib/Components/Leases/LeaseBilling.svelte';
 
 	let { data }: { data: PageData } = $props();
 
 	const toastStore = getToastStore();
+	const modalStore = getModalStore();
 
 	const propertyId = $derived(page.params.propertyId);
 
@@ -35,6 +37,15 @@
 	} as const;
 	const money = (amount: number) =>
 		amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+	const recordPayment = (lease: PageData['leases'][number]) =>
+		modalStore.trigger({
+			type: 'component',
+			component: {
+				ref: RecordPaymentDialog,
+				props: { leaseId: lease.id, address: data.address, tenants: lease.tenants }
+			}
+		});
 
 	async function sortList(newList: PhotoItem[]) {
 		reordered = newList;
@@ -177,7 +188,7 @@
 								<li
 									class="bg-surface-50-950 rounded-container flex flex-wrap items-start gap-4 p-4"
 								>
-									<div class="min-w-0 flex-auto space-y-1">
+									<div class="min-w-0 grow basis-full space-y-1 sm:basis-0">
 										<div class="flex flex-wrap items-center gap-2">
 											<span class="badge capitalize {statusClass[lease.status]}"
 												>{lease.status}</span
@@ -238,11 +249,25 @@
 											/>
 										{/if}
 									</div>
-									<a
-										href="/admin/properties/{propertyId}/leases/{lease.id}"
-										class="btn btn-sm preset-tonal"
-										aria-label="Edit lease from {lease.startDate}">Edit</a
-									>
+									<div class="flex flex-wrap gap-2">
+										<button
+											data-needs-hydration
+											type="button"
+											class="btn btn-sm preset-filled-primary-500"
+											aria-label="Record payment for lease from {lease.startDate}"
+											onclick={() => recordPayment(lease)}>Record payment</button
+										>
+										<a
+											href="/admin/properties/{propertyId}/leases/{lease.id}/payments"
+											class="btn btn-sm preset-tonal"
+											aria-label="Payments for lease from {lease.startDate}">Payments</a
+										>
+										<a
+											href="/admin/properties/{propertyId}/leases/{lease.id}"
+											class="btn btn-sm preset-tonal"
+											aria-label="Edit lease from {lease.startDate}">Edit</a
+										>
+									</div>
 								</li>
 							{/each}
 						</ul>

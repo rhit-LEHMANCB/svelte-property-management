@@ -892,6 +892,36 @@ describe('autopay: review fixes', () => {
 		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded', amountCents: 70000 });
 	});
 
+	it('a claim left by a crash before a release that changed the invoice metadata starts over', async () => {
+		setup();
+		enroll('t1');
+		db.seed('leases/lease-1/autopay_charges/2026-11-01_t1', {
+			uid: 't1',
+			cycleKey: '2026-11-01',
+			state: 'claimed',
+			attempts: 1,
+			lastAttemptDay: '2026-11-01',
+			claimedAt: '2026-11-01T10:00:00.000Z',
+			amountCents: 100000,
+			feeCents: 3000,
+			invoiceId: null
+		});
+		// Stripe has the first invoice under this key, with the metadata of the older release.
+		services.stripe.invoices.create.mockRejectedValueOnce(
+			Object.assign(new Error('Keys can only be used with the same parameters'), {
+				type: 'StripeIdempotencyError'
+			})
+		);
+		await runOn('2026-11-01');
+		expect(services.stripe.invoices.create.mock.calls.map(([, key]) => key.idempotencyKey)).toEqual(
+			['autopay-lease-1-2026-11-01-t1-a1-r0-invoice', 'autopay-lease-1-2026-11-01-t1-a1-r1-invoice']
+		);
+		expect(services.stripe.invoices.create.mock.calls[1][0].metadata).toMatchObject({
+			paymentMethod: 'card'
+		});
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded', amountCents: 100000 });
+	});
+
 	it('an idempotency conflict on the invoice starts over once under new keys', async () => {
 		setup();
 		enroll('t1');

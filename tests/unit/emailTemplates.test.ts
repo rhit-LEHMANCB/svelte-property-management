@@ -8,6 +8,8 @@ import {
 	renderDueReminderEmail,
 	renderJobProblemsEmail,
 	renderLateFeeEmail,
+	renderManualPaymentReceipt,
+	renderManualPaymentVoided,
 	renderPasswordResetEmail,
 	renderWelcomeEmail
 } from '$lib/server/email-templates';
@@ -241,6 +243,45 @@ describe('pending-bank-payments: failure emails', () => {
 		expect(email.text).toContain('$964.52');
 		expect(email.text).toContain('https://app.test/admin/properties/p/leases/l');
 		expect(email.text).toContain('Lehman Family LLC');
+	});
+});
+
+describe('manual-payments: emails', () => {
+	const notice = {
+		address: '12 <b>Elm</b> St',
+		amountCents: 60000,
+		method: 'other' as const,
+		methodDescription: 'Money <order>',
+		receivedDate: '2026-11-04',
+		parts: [{ label: 'Rent for November 2026', cents: 60000 }],
+		balanceCents: 90000,
+		link: 'https://example.test/payment'
+	};
+
+	it('typed text is escaped in HTML and kept as typed in plain text', () => {
+		const receipt = renderManualPaymentReceipt({ ...notice, paidBy: '<i>Al</i>', waived: [] });
+		const voided = renderManualPaymentVoided({ ...notice, reason: '<script>x</script>' });
+		expect(receipt.text).toContain(
+			'We received a payment of $600.00 (Money <order>) for your lease at 12 <b>Elm</b> St. Your balance is now $900.00.'
+		);
+		expect(voided.text).toContain('Reason: <script>x</script>');
+		expect(receipt.html).toContain('&lt;i&gt;Al&lt;/i&gt;');
+		expect(voided.html).toContain('&lt;script&gt;x&lt;/script&gt;');
+		for (const { html, text } of [receipt, voided]) {
+			for (const typed of ['<b>Elm', '<order>', '<i>Al', '<script>']) {
+				expect(html.toLowerCase()).not.toContain(typed.toLowerCase());
+			}
+			expect(html).toContain('12 &lt;b&gt;Elm&lt;/b&gt; St');
+			expect(text).toContain('Lehman Family LLC');
+			expect(html).toContain('Lehman Family LLC');
+			expect(text).toContain('View payments: https://example.test/payment');
+		}
+	});
+
+	it('leaves out the payer when nobody was named', () => {
+		expect(renderManualPaymentReceipt({ ...notice, paidBy: null, waived: [] }).text).not.toContain(
+			'Paid by'
+		);
 	});
 });
 

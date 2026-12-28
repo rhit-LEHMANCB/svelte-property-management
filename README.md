@@ -143,6 +143,15 @@ what has been recorded against it; nothing is written by a scheduled job.
 - **Paying**: one amount is applied to late fees, then the deposit, then the oldest rent. Checkout
   shows a line per part and the invoice metadata carries `lateFeeCents`, `depositCents`,
   `rentCents` and `feeCents`; the webhook recomputes the split when it records the payment.
+- **Manual payments**: an admin records a check, cash or other payment received outside the app from
+  a lease's "Record payment" button (`src/lib/server/manualPayments.ts`). The money is written into
+  the same `transactions` as an online payment, tagged with `manualPaymentId` and dated the day it
+  was received; `leases/{id}/manual_payments/{paymentId}` keeps the method, payer, private note,
+  split, waived late fees and any void. Voiding removes the tagged transactions and restores the
+  fees it had waived. The private note, check number and admin are never sent to tenants.
+- **Payment history** (`src/lib/server/paymentHistory.ts`) is put together from these records when it
+  is read. Online transactions carry `invoiceId`, `payerUid` and `method`; older ones show as
+  "Online".
 - **Fees**: card payments (Checkout and autopay) add a flat 3% (`cardFeeCents` in
   `src/lib/fees.ts`); a one-time bank (ACH) payment adds a flat $5.00, and autopay from a bank
   account has no fee.

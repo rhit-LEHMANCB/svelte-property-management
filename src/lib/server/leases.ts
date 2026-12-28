@@ -550,14 +550,16 @@ export async function saveLease(options: {
 
 /**
  * What a lease has been paid: rent history, late fees and the deposit ledger. A lease "has payments"
- * when rent history exists, a late fee has been paid toward, or the deposit has been paid toward.
+ * when rent history exists, a late fee has been paid toward, the deposit has been paid toward, or an
+ * admin recorded a payment by hand (even one voided since, which keeps its place in the history).
  * Pass a transaction to read inside it.
  */
 export async function readLeasePayments(leaseRef: DocumentReference, tx?: Transaction) {
 	const getDoc = (ref: DocumentReference) => (tx ? tx.get(ref) : ref.get());
 	const getQuery = (query: Query) => (tx ? tx.get(query) : query.get());
-	const [history, lateFees, deposit] = await Promise.all([
+	const [history, manual, lateFees, deposit] = await Promise.all([
 		getQuery(leaseRef.collection('payment_history').limit(1)),
+		getQuery(leaseRef.collection('manual_payments').limit(1)),
 		getQuery(leaseRef.collection('late_fees')),
 		getDoc(depositRef(leaseRef))
 	]);
@@ -566,7 +568,10 @@ export async function readLeasePayments(leaseRef: DocumentReference, tx?: Transa
 		lateFees,
 		deposit,
 		hasPayments:
-			!history.empty || lateFees.docs.some((doc) => paid(doc.data())) || paid(deposit.data())
+			!history.empty ||
+			!manual.empty ||
+			lateFees.docs.some((doc) => paid(doc.data())) ||
+			paid(deposit.data())
 	};
 }
 
