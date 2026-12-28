@@ -12,6 +12,9 @@ const ALEX = { uid: 'e2e-alex', email: 'alex@e2e.test', password: 'E2e-Alex-Pass
 const SAM = { uid: 'e2e-sam', email: 'sam@e2e.test', password: 'E2e-Sam-Passw0rd' };
 const PAYMENTS_PAGE = `/admin/properties/${PROPERTY_ID}/leases/${LEASE}/payments`;
 
+/** A color with some chroma; the neutral greys have 0. */
+const TINTED = /^oklch\(\S+ 0?\.\d*[1-9]/;
+
 const leaseRef = () => adminDb().doc(`leases/${LEASE}`);
 type Email = { to: string; subject: string; text: string };
 const emails = async () => (await (await fetch(`${FAKE_STRIPE_URL}/__emails`)).json()) as Email[];
@@ -252,7 +255,7 @@ test.describe('manual payments', () => {
 		await amount.fill('600');
 		await dialog.getByLabel('Pays for').selectOption('Late fees only');
 		await dialog.getByLabel('Date received').fill('2999-01-01');
-		await expect(amount).toHaveAccessibleDescription(/Enter an amount/);
+		await expect(amount).toHaveAccessibleDescription('At most $75.00 is owed for late fees.');
 		await expect(dialog.getByLabel('Date received')).toHaveAccessibleDescription(
 			'The date cannot be in the future.'
 		);
@@ -495,12 +498,18 @@ test.describe('manual payments', () => {
 			await page.getByRole('button', { name: /^Void/ }).click();
 			await dialog.getByRole('button', { name: 'Void payment' }).click();
 			await expect(dialog.getByLabel('Reason')).toHaveAccessibleDescription('Enter a reason.');
+			// The warning has the theme's color, not the neutral grey its chroma of 0 would give.
+			await expect(dialog.locator('[data-notice="warning"]')).toHaveCSS('background-color', TINTED);
 			await fits();
 			expect(await contrastViolations(page)).toEqual([]);
 			await dialog.getByLabel('Reason').fill('Check returned');
 			await dialog.getByRole('button', { name: 'Void payment' }).click();
 			await expect(dialog).toHaveCount(0);
 			await expect(payments(page).first()).toContainText('Voided by');
+			await expect(payments(page).first().getByText('Void', { exact: true })).toHaveCSS(
+				'background-color',
+				TINTED
+			);
 			expect(await contrastViolations(page)).toEqual([]);
 			await context.close();
 		});

@@ -39,6 +39,21 @@
 	--tw-ring-color: var(--color-error-500);
 }
 
+/*
+	Tinted boxes and badges in the theme's colors. Use these instead of Skeleton's preset-tonal-*
+	colors: those use light/dark pairs worked out on <html>, above the theme on <body>, so they come
+	out grey.
+*/
+@utility tint-warning {
+	@apply bg-warning-50 text-warning-950 dark:bg-warning-950 dark:text-warning-50;
+}
+@utility tint-error {
+	@apply bg-error-50 text-error-950 dark:bg-error-950 dark:text-error-50;
+}
+@utility tint-info {
+	@apply bg-primary-50 text-primary-950 dark:bg-primary-950 dark:text-primary-50;
+}
+
 html,
 body {
 	@apply h-full overflow-hidden;
