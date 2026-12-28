@@ -8,7 +8,7 @@ const MAX_DEDUCTIONS = 50;
 
 const MONTH_KEY = /^20\d{2}-(0[1-9]|1[0-2])$/;
 
-const readerFor = (tx: Transaction) => ({
+export const readerFor = (tx: Transaction) => ({
 	doc: (ref: DocumentReference) => tx.get(ref),
 	collection: (ref: CollectionReference) => tx.get(ref)
 });

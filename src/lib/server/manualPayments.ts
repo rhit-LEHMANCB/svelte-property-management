@@ -1,4 +1,4 @@
-import type { DocumentReference, Transaction } from 'firebase-admin/firestore';
+import type { DocumentReference } from 'firebase-admin/firestore';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { PUBLIC_FRONTEND_URL } from '$env/static/public';
 import {
@@ -39,6 +39,7 @@ import {
 	type EmailContent
 } from './email-templates';
 import { businessToday, type LeaseDoc } from './leaseDates';
+import { readerFor } from './leaseActions';
 import { propertyAddress } from './leases';
 import { BUSINESS_TIME_ZONE, MONTH_NAMES } from './payments';
 import { writePayment } from './recordPayment';
@@ -86,12 +87,6 @@ const leaseRefFor = (leaseId: string) => adminDB.collection('leases').doc(leaseI
 /** The form makes the id, so that sending it twice records one payment. */
 export const isManualPaymentId = (value: unknown): value is string =>
 	typeof value === 'string' && /^[A-Za-z0-9]{16,64}$/.test(value);
-
-const readerFor = (tx: Transaction) =>
-	({
-		doc: (ref) => tx.get(ref),
-		collection: (ref) => tx.get(ref)
-	}) satisfies Parameters<typeof loadLedgerRecords>[1];
 
 // ---- input --------------------------------------------------------------------------------------
 
