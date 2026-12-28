@@ -21,7 +21,15 @@ The system SHALL track each autopay charge as pending, succeeded or failed on it
 
 #### Scenario: Crashed run
 - **WHEN** a run died while paying an autopay invoice and Stripe says it is processing or paid
-- **THEN** the next day's run marks the charge pending or succeeded, whether or not the tenant still has autopay on, nobody else is charged for that money, and no late fee is charged meanwhile
+- **THEN** the next run, on the same day or later, marks the charge pending or succeeded before it charges late fees or anyone else, whether or not the tenant still has autopay on
+
+#### Scenario: Crashed run, Stripe unavailable
+- **WHEN** Stripe cannot say how a crashed charge ended
+- **THEN** the run charges nobody and no late fee on that lease, and reports an error so that it is retried
+
+#### Scenario: Crashed run, not paid
+- **WHEN** a crashed charge was not paid
+- **THEN** late fees apply as usual, and the charge is continued by its next attempt or, if there is none, its invoice is voided and it is marked failed
 
 ### Requirement: Failures and retries
 The system SHALL handle a failed autopay charge by trying the next enrolled tenant, retrying on later days and emailing the tenant.

@@ -637,6 +637,22 @@ describe('billing-jobs: Problems reach the admins', () => {
 		error.mockRestore();
 	});
 
+	it('Scenario: Same warning again: a failed admin lookup in between does not repeat it', async () => {
+		warned();
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const admin = db.peek('users/admin-1') as Record<string, unknown>;
+		setNow('2026-11-07');
+		await run();
+		db.seed('users/admin-1', { ...admin, email: '' });
+		setNow('2026-11-08');
+		await run();
+		db.seed('users/admin-1', admin);
+		setNow('2026-11-09');
+		await run();
+		expect(alerts()).toHaveLength(1);
+		error.mockRestore();
+	});
+
 	it('Scenario: Whole run fails: the admins are emailed and the response is 500', async () => {
 		setup();
 		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
