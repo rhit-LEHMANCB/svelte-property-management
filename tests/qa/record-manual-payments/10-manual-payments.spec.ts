@@ -5,7 +5,9 @@ test.describe.configure({ timeout: 240_000 });
 const C = 'manual-payments';
 const admin = (page: Page) => q.signInAs(page, 'admin');
 const owed = (page: Page, amount: string) =>
-	expect(q.balance(page)).toContainText(new RegExp(`Owed\\s*${amount.replace(/[$.]/g, '\\$&')}`));
+	expect(q.balance(page)).toContainText(
+		new RegExp(`Owed\\s*${amount.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}`)
+	);
 async function open(page: Page, key: 'a' | 'b') {
 	await admin(page);
 	const l = await q.lease(page, key, q.L[key]);
