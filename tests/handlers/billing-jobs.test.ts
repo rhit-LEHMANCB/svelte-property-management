@@ -467,8 +467,10 @@ describe('billing-jobs: Due-date reminders', () => {
 		setNow('2026-10-25');
 		const result = await run();
 		expect(result.status).toBe(200);
+		expect(result.json).toMatchObject({ errors: 0, warnings: 1 });
 		expect(emails()).toEqual([
-			['t1@example.com', 'Rent for November 2026 is due on November 1, 2026']
+			['t1@example.com', 'Rent for November 2026 is due on November 1, 2026'],
+			['admin-1@example.com', 'Daily billing job: 1 problem needs attention']
 		]);
 		const record = db.peek('_jobs/daily/runs/2026-10-25') as { runs: { warnings: string[] }[] };
 		expect(record.runs[0].warnings).toEqual(['lease lease-1: tenant t2 has no email address']);
@@ -506,5 +508,85 @@ describe('billing-jobs: Due-date reminders', () => {
 		expect(emails()).toEqual([
 			['t2@example.com', 'Rent for November 2026 is due on November 1, 2026']
 		]);
+	});
+});
+
+describe('billing-jobs: Problems reach the admins', () => {
+	const PROBLEM = 'Daily billing job: 1 problem needs attention';
+	const alerts = () => services.sendEmail.mock.calls.map(([m]) => m).filter(isAlert);
+	const isAlert = (m: { subject: string }) => m.subject.startsWith('Daily billing job:');
+
+	/** t2 has no email address, so a run with something to send t2 warns. The late fee makes one. */
+	function warned() {
+		setup();
+		db.seed('users/t2', { firstName: 'No', lastName: 'Email', permissions: 'user' });
+	}
+
+	it('Scenario: Warning: every admin is emailed, and it is logged', async () => {
+		warned();
+		seedAdmin('admin-2');
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		setNow('2026-11-07');
+		await run();
+		expect(alerts().map((m) => [m.to, m.subject])).toEqual([
+			['admin-1@example.com', PROBLEM],
+			['admin-2@example.com', PROBLEM]
+		]);
+		expect(alerts()[0].text).toContain('lease lease-1: tenant t2 has no email address');
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('tenant t2 has no email address'));
+		const { runs } = db.peek('_jobs/daily/runs/2026-11-07') as {
+			runs: { problemsEmailed: number }[];
+		};
+		expect(runs[0].problemsEmailed).toBe(1);
+		warn.mockRestore();
+	});
+
+	it('Scenario: Same warning again: emailed once a week', async () => {
+		warned();
+		for (const day of ['07', '08', '13']) {
+			setNow(`2026-11-${day}`);
+			await run();
+		}
+		expect(alerts()).toHaveLength(1);
+		setNow('2026-11-14');
+		await run();
+		expect(alerts()).toHaveLength(2);
+	});
+
+	it('Scenario: Error: emailed once a day, however often the scheduler retries', async () => {
+		setup();
+		services.sendEmail.mockImplementation(async (m) => {
+			if (m.to === 't1@example.com') throw new Error('provider down');
+		});
+		setNow('2026-11-07');
+		expect((await run()).status).toBe(500);
+		expect((await run()).status).toBe(500);
+		expect(alerts()).toHaveLength(1);
+		setNow('2026-11-08');
+		await run();
+		expect(alerts()).toHaveLength(2);
+	});
+
+	it('Scenario: Report cannot be sent: the run is unaffected and the next run reports it', async () => {
+		warned();
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		services.sendEmail.mockImplementation(async (m) => {
+			if (isAlert(m)) throw new Error('provider down');
+		});
+		setNow('2026-11-07');
+		expect((await run()).status).toBe(200);
+		services.sendEmail.mockReset();
+		services.sendEmail.mockResolvedValue(undefined);
+		setNow('2026-11-08');
+		await run();
+		expect(alerts()).toHaveLength(1);
+		error.mockRestore();
+	});
+
+	it('Scenario: Nothing wrong: no email', async () => {
+		setup();
+		setNow('2026-11-07');
+		await run();
+		expect(alerts()).toEqual([]);
 	});
 });

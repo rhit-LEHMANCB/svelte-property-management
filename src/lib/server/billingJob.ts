@@ -37,6 +37,7 @@ import {
 	type EmailContent,
 	type ReminderItem
 } from './email-templates';
+import { reportJobProblems } from './jobAlerts';
 import { businessToday, leaseStatus, type LeaseDoc } from './leaseDates';
 import { propertyAddress } from './leases';
 
@@ -67,6 +68,8 @@ export type JobSummary = {
 	errors: string[];
 	/** Things a retry cannot fix (a tenant with no email address); they do not fail the run. */
 	warnings: string[];
+	/** How many of the errors and warnings this run emailed to the admins. */
+	problemsEmailed: number;
 };
 
 export type JobResult = { kind: 'busy' } | { kind: 'done'; summary: JobSummary };
@@ -336,7 +339,8 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 		autopayCharges: [],
 		emailsSent: [],
 		errors: [],
-		warnings: []
+		warnings: [],
+		problemsEmailed: 0
 	};
 	try {
 		const leaseDocs = (await adminDB.collection('leases').get()).docs;
@@ -393,6 +397,7 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 			// A long run keeps its lock, so a scheduler retry does not start a second run meanwhile.
 			await extendLock(token).catch(() => undefined);
 		}
+		summary.problemsEmailed = await reportJobProblems(summary);
 	} finally {
 		summary.finishedAt = new Date().toISOString();
 		await adminDB
@@ -408,6 +413,9 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 	}
 	if (summary.errors.length > 0) {
 		console.error(`Daily billing job finished with errors: ${summary.errors.join('; ')}`);
+	}
+	if (summary.warnings.length > 0) {
+		console.warn(`Daily billing job finished with warnings: ${summary.warnings.join('; ')}`);
 	}
 	return { kind: 'done', summary };
 }
