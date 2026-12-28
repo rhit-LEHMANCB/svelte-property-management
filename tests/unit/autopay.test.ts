@@ -233,6 +233,85 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 		expect(plan('2026-11-05', [enrolled('t1')], [gaveUp], { lateFee: 0 }).charges).toEqual([]);
 	});
 
+	describe('Scenario: Late fee after a failed charge', () => {
+		/** November is unpaid and its $50 fee, due 2026-11-07, has been charged. */
+		const withFee = (
+			charges: ChargeRecord[],
+			extra: Partial<Parameters<typeof planAutopay>[0]> = {}
+		) =>
+			planAutopay({
+				ledger: computeLedger({
+					lease: lease(),
+					histories: {},
+					lateFees: {
+						'2026-11': { amount: 50, paid: 0, chargedAt: 'x', dueDate: '2026-11-07' }
+					},
+					now: on('2026-11-07')
+				}),
+				enrollments: [enrolled('t1')],
+				charges,
+				today: '2026-11-07',
+				tenantIds: ['t1'],
+				...extra
+			});
+
+		it('a charge that gave up is not tried again because a late fee was added', () => {
+			const gaveUp = charge('t1', { state: 'gave-up', attempts: 4, lastAttemptDay: '2026-11-04' });
+			expect(withFee([gaveUp]).charges).toEqual([]);
+		});
+
+		it('another tenant who has not been tried is still charged', () => {
+			const gaveUp = charge('t1', { state: 'gave-up', attempts: 4, lastAttemptDay: '2026-11-04' });
+			const result = withFee([gaveUp], {
+				enrollments: [enrolled('t1'), enrolled('t2', null, '2026-10-02')],
+				tenantIds: ['t1', 't2']
+			});
+			expect(result.charges).toEqual([{ uid: 't2', attempt: 1, amountCents: 105000 }]);
+		});
+
+		it('a failed charge keeps counting its attempts, now with the fee', () => {
+			const failed = charge('t1', { state: 'failed', attempts: 2, lastAttemptDay: '2026-11-06' });
+			expect(withFee([failed]).charges).toEqual([{ uid: 't1', attempt: 3, amountCents: 105000 }]);
+		});
+
+		it('a crashed charge is continued instead of a second one being made', () => {
+			const claimed = charge('t1', { state: 'claimed', attempts: 1 });
+			expect(withFee([claimed], { isStaleClaim: () => true })).toEqual({
+				cycleKey: '2026-11-01',
+				charges: [{ uid: 't1', attempt: 1, amountCents: 105000 }]
+			});
+		});
+
+		it('a tenant who paid their capped amount is not charged again for the same due date', () => {
+			const paid = charge('t1', { state: 'succeeded', recordedAt: 'x', amountCents: 30000 });
+			expect(withFee([paid], { enrollments: [enrolled('t1', 30000)] }).charges).toEqual([]);
+		});
+
+		it('only the fee is owed: it is its own due date', () => {
+			const gaveUp = charge('t1', { state: 'gave-up', attempts: 4, lastAttemptDay: '2026-11-04' });
+			const result = planAutopay({
+				ledger: computeLedger({
+					lease: lease(),
+					histories: {
+						'2026': { November: { transactions: [{ amount: 1000, date: on('2026-11-07') }] } }
+					},
+					lateFees: {
+						'2026-11': { amount: 50, paid: 0, chargedAt: 'x', dueDate: '2026-11-07' }
+					},
+					now: on('2026-11-07')
+				}),
+				enrollments: [enrolled('t1')],
+				charges: [gaveUp],
+				today: '2026-11-07',
+				tenantIds: ['t1']
+			});
+			expect(result).toEqual({
+				cycleKey: '2026-11-07',
+				charges: [{ uid: 't1', attempt: 1, amountCents: 5000 }]
+			});
+		});
+	});
+
 	it('Scenario: Paid by hand meanwhile: no retry', () => {
 		const failed = charge('t1', { state: 'failed', attempts: 1, lastAttemptDay: '2026-11-01' });
 		const paid = {

@@ -125,20 +125,31 @@ export const chargeId = (cycleKey: string, uid: string) => `${cycleKey}_${uid}`;
 export function dueNow(ledger: Ledger): { cycleKey: string | null; dueCents: number } {
 	const today = ledger.today;
 	const items = [
-		...ledger.lateFees.map((f) => ({ dueDate: f.dueDate, owedCents: f.owedCents })),
+		...ledger.lateFees.map((f) => ({ dueDate: f.dueDate, owedCents: f.owedCents, isFee: true })),
 		...(ledger.deposit.owedCents > 0
-			? [{ dueDate: ledger.deposit.dueDate ?? today, owedCents: ledger.deposit.owedCents }]
+			? [
+					{
+						dueDate: ledger.deposit.dueDate ?? today,
+						owedCents: ledger.deposit.owedCents,
+						isFee: false
+					}
+				]
 			: []),
-		...ledger.rent.map((r) => ({ dueDate: r.dueDate, owedCents: r.owedCents }))
+		...ledger.rent.map((r) => ({ dueDate: r.dueDate, owedCents: r.owedCents, isFee: false }))
 	].filter((item) => item.owedCents > 0 && item.dueDate <= today);
 	const dueCents = Math.min(
 		ledger.totalCents,
 		items.reduce((sum, item) => sum + item.owedCents, 0)
 	);
 	if (dueCents <= 0) return { cycleKey: null, dueCents: 0 };
-	// The latest due date reached: a new due date starts a new cycle of attempts, so a cycle that
-	// gave up does not stop autopay for later due dates.
-	const cycleKey = items.map((item) => item.dueDate).sort()[items.length - 1];
+	// The latest rent or deposit due date reached: a new one starts a new cycle of attempts, so a cycle
+	// that gave up does not stop autopay for later due dates. A late fee joins the cycle of what it was
+	// charged for, and is a cycle of its own only when nothing else is owed.
+	const scheduled = items.filter((item) => !item.isFee);
+	const cycleKey = (scheduled.length > 0 ? scheduled : items)
+		.map((item) => item.dueDate)
+		.sort()
+		.at(-1)!;
 	return { cycleKey, dueCents };
 }
 

@@ -6,6 +6,7 @@ import {
 	renderBankPaymentFailedAdminEmail,
 	renderBankPaymentFailedEmail,
 	renderDueReminderEmail,
+	renderJobProblemsEmail,
 	renderLateFeeEmail,
 	renderPasswordResetEmail,
 	renderWelcomeEmail
@@ -196,6 +197,7 @@ describe('autopay: email templates', () => {
 		const gaveUp = renderAutopayGaveUpEmail(failure);
 		expect(gaveUp.subject).toBe('Autopay stopped for this payment');
 		expect(gaveUp.text).toContain('please pay on the payment page');
+		expect(gaveUp.text).toContain('will not try this payment again before your next due date');
 		expect(gaveUp.text).toContain('Autopay stays on for your next due date');
 		expect(gaveUp.html).not.toContain('<b>');
 	});
@@ -239,5 +241,23 @@ describe('pending-bank-payments: failure emails', () => {
 		expect(email.text).toContain('$964.52');
 		expect(email.text).toContain('https://app.test/admin/properties/p/leases/l');
 		expect(email.text).toContain('Lehman Family LLC');
+	});
+});
+
+describe('billing-jobs: Problems reach the admins (email)', () => {
+	it('lists every problem in both bodies, with the HTML escaped', () => {
+		const email = renderJobProblemsEmail({
+			date: '2026-11-07',
+			problems: ['lease a: <b>down</b>', 'lease b: no email address'],
+			link: 'https://app.test/admin'
+		});
+		expect(email.subject).toBe('Daily billing job: 2 problems need attention');
+		expect(email.text).toContain('November 7, 2026');
+		expect(email.text).toContain('- lease a: <b>down</b>\n- lease b: no email address');
+		expect(email.html).toContain('<li>lease a: &lt;b&gt;down&lt;/b&gt;</li>');
+		expect(email.text).toContain('Lehman Family LLC');
+		expect(renderJobProblemsEmail({ date: '2026-11-07', problems: ['x'], link: '' }).subject).toBe(
+			'Daily billing job: 1 problem needs attention'
+		);
 	});
 });
