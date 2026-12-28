@@ -133,7 +133,8 @@ async function chargeLateFees(
 		// fees resume next run.
 		const read = (query: Query) => tx.get(query);
 		const settling =
-			(await hasPendingCharge(leaseRef, read)) || (await hasPendingBankPayment(leaseRef, read));
+			(await hasPendingCharge(leaseRef, read, businessToday(now))) ||
+			(await hasPendingBankPayment(leaseRef, read));
 		for (const fee of settling ? [] : before.unchargedLateFees) {
 			const record: LateFeeRecord = {
 				amount: fee.amountCents / 100,

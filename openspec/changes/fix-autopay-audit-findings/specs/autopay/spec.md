@@ -19,6 +19,10 @@ The system SHALL track each autopay charge as pending, succeeded or failed on it
 - **WHEN** a day or more after an autopay charge Stripe says its invoice is paid but no event has recorded the payment
 - **THEN** the daily job adds a warning naming the lease and invoice to its summary and does not charge the money again
 
+#### Scenario: Crashed run
+- **WHEN** a run died while paying an autopay invoice and Stripe says it is processing or paid
+- **THEN** the next day's run marks the charge pending or succeeded, whether or not the tenant still has autopay on, nobody else is charged for that money, and no late fee is charged meanwhile
+
 ### Requirement: Failures and retries
 The system SHALL handle a failed autopay charge by trying the next enrolled tenant, retrying on later days and emailing the tenant.
 

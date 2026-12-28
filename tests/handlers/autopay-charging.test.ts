@@ -665,10 +665,8 @@ describe('autopay: review fixes', () => {
 		expect(invoices()).toHaveLength(1);
 	});
 
-	it('Scenario: Paid but not recorded: a paid charge left by a crashed run is reported after autopay is turned off', async () => {
-		setup({ lateFee: 0 });
-		// t1 turned autopay off after the crash; t2 must not be charged for what t1 paid.
-		enroll('t2');
+	/** A run died after telling Stripe to pay t1's invoice and before saving how that ended. */
+	const crashedClaim = () =>
 		db.seed('leases/lease-1/autopay_charges/2026-11-01_t1', {
 			uid: 't1',
 			cycleKey: '2026-11-01',
@@ -682,8 +680,49 @@ describe('autopay: review fixes', () => {
 			invoiceId: 'in_left',
 			recordedAt: null
 		});
+
+	it('Scenario: Crashed run: a bank payment left processing is marked pending, and nobody else is charged for it', async () => {
+		setup({ graceDays: 0 });
+		// t1 turned autopay off after the crash; t2 must not be charged for what t1 is paying.
+		enroll('t2');
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockResolvedValue({
+			id: 'in_left',
+			status: 'open',
+			payment_intent: { status: 'processing' }
+		});
+		await runOn('2026-11-02');
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'pending' });
+		await runOn('2026-11-03');
+		expect(invoices()).toHaveLength(0);
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
+		const { runs } = db.peek('_jobs/daily/runs/2026-11-02') as {
+			runs: { autopayCharges: unknown[] }[];
+		};
+		expect(runs[0].autopayCharges).toEqual([
+			expect.objectContaining({ uid: 't1', amountCents: 100000, outcome: 'pending' })
+		]);
+	});
+
+	it('Scenario: Crashed run: an unpaid charge does not hold off late fees for good', async () => {
+		setup({ graceDays: 0 });
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_left', status: 'void' });
+		await runOn('2026-11-02');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
+		await runOn('2026-11-05');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+	});
+
+	it('Scenario: Paid but not recorded: a paid charge left by a crashed run is reported after autopay is turned off, with no late fee', async () => {
+		setup({ graceDays: 0 });
+		// t1 turned autopay off after the crash; t2 must not be charged for what t1 paid.
+		enroll('t2');
+		crashedClaim();
 		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_left', status: 'paid' });
 		await runOn('2026-11-02');
+		await runOn('2026-11-03');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
 		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded' });
 		expect(warningsOn('2026-11-02')).toEqual([
 			expect.stringContaining('autopay invoice in_left was paid at Stripe but is not recorded')

@@ -15,8 +15,8 @@ import { renderJobProblemsEmail } from './email-templates';
 const ERROR_REPEAT_DAYS = 1;
 const WARNING_REPEAT_DAYS = 7;
 
-/** A problem an admin's email failed for, kept until it is sent. */
-type Unsent = { email: string; problem: string; date: string };
+/** A problem an admin was not emailed, kept until they are. No email: no admin could be looked up. */
+type Unsent = { email: string | null; problem: string; date: string };
 
 /** The stored state of the reports. */
 type Alerts = {
@@ -25,7 +25,7 @@ type Alerts = {
 	unsent?: Unsent[];
 };
 
-/** The newest unsent problems kept, so a long email outage cannot outgrow the document. */
+/** How many unsent problems are kept, newest first, so a long email outage cannot outgrow the document. */
 const MAX_UNSENT = 200;
 
 const alertsRef = () => adminDB.collection('_jobs').doc('daily-alerts');
@@ -35,8 +35,8 @@ const keyOf = (email: string, problem: string) =>
 
 /**
  * Emails each admin the problems they were not emailed recently, and returns how many different
- * problems were sent. What an admin's failed email held is kept and sent by the next run, even if
- * the problem is gone by then. Never throws: a run that did its work does not fail because its
+ * problems were sent. What could not be sent is kept and sent by the next run, even if the problem is
+ * gone by then. Never throws: a run that did its work does not fail because its
  * report could not be sent. Called while the run holds the job's lock, so two runs cannot report at
  * once.
  */
@@ -55,8 +55,27 @@ export async function reportJobProblems(run: {
 				([, day]) => addDays(day, WARNING_REPEAT_DAYS) > run.date
 			)
 		);
-		const emails = await adminEmails();
-		if (emails.length === 0) throw new Error('no admin user has an email address');
+		const save = (unsent: Unsent[]) =>
+			alertsRef().set({
+				reported,
+				unsent: unsent.sort((a, b) => b.date.localeCompare(a.date)).slice(0, MAX_UNSENT)
+			});
+		let emails: string[] = [];
+		try {
+			emails = await adminEmails();
+			if (emails.length === 0) throw new Error('no admin user has an email address');
+		} catch (err) {
+			console.error(`Could not report the daily job's problems: ${String(err)}`);
+			const known = new Set(kept.filter((u) => u.email === null).map((u) => u.problem));
+			const current = [...new Set([...run.errors, ...run.warnings])];
+			await save([
+				...kept,
+				...current
+					.filter((problem) => !known.has(problem))
+					.map((problem) => ({ email: null, problem, date: run.date }))
+			]);
+			return 0;
+		}
 		const sent = new Set<string>();
 		const unsent: Unsent[] = [];
 		for (const email of emails) {
@@ -70,7 +89,10 @@ export async function reportJobProblems(run: {
 					...run.warnings.filter(isNew(WARNING_REPEAT_DAYS))
 				])
 			];
-			const earlier = kept.filter((u) => u.email === email && !current.includes(u.problem));
+			const earlier = kept
+				.filter((u) => (u.email ?? email) === email && !current.includes(u.problem))
+				.filter((u, i, all) => all.findIndex((other) => other.problem === u.problem) === i)
+				.map((u) => ({ ...u, email }));
 			if (current.length + earlier.length === 0) continue;
 			const problems = [
 				...current,
@@ -94,7 +116,7 @@ export async function reportJobProblems(run: {
 				sent.add(problem);
 			}
 		}
-		await alertsRef().set({ reported, unsent: unsent.slice(-MAX_UNSENT) });
+		await save(unsent);
 		return sent.size;
 	} catch (err) {
 		console.error(`Could not report the daily job's problems: ${String(err)}`);

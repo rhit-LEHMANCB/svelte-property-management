@@ -618,6 +618,25 @@ describe('billing-jobs: Problems reach the admins', () => {
 		error.mockRestore();
 	});
 
+	it('Scenario: No admin to email: the problem is kept for the first run that finds one', async () => {
+		warned();
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const admin = db.peek('users/admin-1') as Record<string, unknown>;
+		db.seed('users/admin-1', { ...admin, email: '' });
+		setNow('2026-11-07');
+		await run();
+		setNow('2026-11-08');
+		await run();
+		expect(alerts()).toEqual([]);
+		db.seed('users/admin-1', admin);
+		db.seed('users/t2', { firstName: 'Has', email: 't2@example.com', permissions: 'user' });
+		setNow('2026-11-09');
+		await run();
+		expect(alerts()).toHaveLength(1);
+		expect(alerts()[0].text.match(/tenant t2 has no email address/g)).toHaveLength(1);
+		error.mockRestore();
+	});
+
 	it('Scenario: Whole run fails: the admins are emailed and the response is 500', async () => {
 		setup();
 		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);

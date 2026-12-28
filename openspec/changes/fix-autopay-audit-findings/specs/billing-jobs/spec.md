@@ -16,7 +16,7 @@ The system SHALL log each run's errors and warnings, count both in the response,
 - **THEN** the admins are emailed about that error once that day
 
 #### Scenario: Report cannot be sent
-- **WHEN** the email to the admins fails
+- **WHEN** the email to the admins fails, or no admin has an email address
 - **THEN** the run's outcome is unchanged and the next run reports the problem to each admin who did not get it, even if it is gone by then
 
 #### Scenario: Whole run fails

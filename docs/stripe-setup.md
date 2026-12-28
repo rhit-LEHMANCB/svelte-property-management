@@ -30,6 +30,11 @@ To check an endpoint, open it in the Stripe dashboard (Developers, Webhooks) and
 with this list. If a payment is missing from the app, resend its `invoice.payment_succeeded` event
 from the same page; an event delivered twice is recorded once.
 
+Stripe only resends recent events. If an autopay payment is too old for that, record it on the lease
+by hand, then set `recordedAt` (an ISO date string) on its document in
+`leases/{id}/autopay_charges`. Until then the daily job keeps reporting it, counts the money as on
+its way and charges the lease no late fees.
+
 ## What the app enforces at startup
 
 `src/lib/server/stripeKeyGuard.ts` looks only at the key prefix and the Firebase project id:
