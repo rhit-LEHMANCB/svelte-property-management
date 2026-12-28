@@ -765,17 +765,18 @@ async function emailTenants(
 			link: `${PUBLIC_FRONTEND_URL}/payment`,
 			nameOf: (uid) => tenants.find((t) => t.uid === uid)?.name ?? 'A former tenant'
 		});
-		const sent = await Promise.allSettled(
-			tenants.map(async (tenant) => {
+		// One at a time: the email provider limits how many it takes per second.
+		const failed: string[] = [];
+		for (const tenant of tenants) {
+			try {
 				if (!tenant.email) throw new Error('no email address');
 				await sendEmail({ to: tenant.email, ...content });
-			})
-		);
-		return sent.flatMap((result, index) => {
-			if (result.status === 'fulfilled') return [];
-			console.error(`Manual payment email to tenant ${tenants[index].uid} failed`, result.reason);
-			return [tenants[index].name];
-		});
+			} catch (err) {
+				console.error(`Manual payment email to tenant ${tenant.uid} failed`, err);
+				failed.push(tenant.name);
+			}
+		}
+		return failed;
 	} catch (err) {
 		console.error('Manual payment emails could not be prepared', err);
 		return ['the tenants'];

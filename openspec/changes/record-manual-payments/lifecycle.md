@@ -2,7 +2,7 @@
 
 - Branch: `record-manual-payments`
 - Stage: 4 Review
-- Review round: 2 of 5
+- Review round: 3 of 5 (passed)
 - QA cycle: 0 of 3
 - Started: 2026-12-28
 
@@ -93,6 +93,7 @@ Differences from the design, on purpose:
 ## Review rounds
 - Round 1 (2026-12-28): 0 blockers, 0 majors, 4 minors, 1 nit; all fixed. Same-moment older parts of one month are added up (a duplicate list key would have broken the page); a cleared date is no longer refilled with today; a retry with edited fields is refused instead of silently dropped; test added for a crashed autopay claim resumed across the metadata change; the waiver that outlives another voided payment is written down as intended.
 - Round 2 (2026-12-28): 0 blockers, 2 majors, 4 minors, 1 nit; all fixed. Majors were missing tests: which leases' payments a tenant sees (ended lease, someone else's lease, former tenant), and the "No payments" scenarios on both pages. Minors: the waive choice is stored, so a retry that changes it is refused; edits made during a refused save get a new split; a save that fails after the form was closed shows a toast; both dialogs have an accessible description. Nit: one shared `sumCents`.
+- Round 3 (2026-12-28): 0 blockers, 0 majors, 4 minors, 3 nits. Loop ends. Fixed: a history that cannot be read no longer takes the `/payment` page down; emails go out one at a time; "Waive" on a fee already waived with a payment makes it permanent; the "has changed" notice clears on the next save; tests for the void wording after credit was used and for a failed payer lookup. The finding that no waiver is offered when other money already paid the month late was wrong while no later rent is owed (now a test); once a later month takes the whole payment there is none, which is now written in the spec (rare; "Waive" covers it). Kept: "$0.00 held" stays hidden, as in the approved mockup.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)

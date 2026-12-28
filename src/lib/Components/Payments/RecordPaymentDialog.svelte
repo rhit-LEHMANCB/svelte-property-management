@@ -169,6 +169,7 @@
 		}
 		saving = true;
 		problem = '';
+		changed = false;
 		try {
 			const response = await post(`/api/lease/${leaseId}/payments`, {
 				...body,

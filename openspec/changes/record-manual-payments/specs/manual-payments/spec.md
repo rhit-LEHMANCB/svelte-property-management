@@ -102,7 +102,7 @@ The system SHALL treat rent paid by a manual payment as paid on the date receive
 - **THEN** the late fee applies as usual
 
 ### Requirement: Offer to waive a late fee paid on time
-The system SHALL offer, ticked by default, to waive a charged late fee that still has an unpaid part when the payment being recorded means that month's rent was paid in full by the end of its grace period. A fee waived this way takes none of the payment. When the box is unticked the fee stays owed and is split as usual.
+The system SHALL offer, ticked by default, to waive a charged late fee that still has an unpaid part when the payment being recorded means that month's rent was paid in full by the end of its grace period. A fee waived this way takes none of the payment. When the box is unticked the fee stays owed and is split as usual. A payment that goes entirely to other months offers no waiver; the admin can still use the "Waive" action.
 
 #### Scenario: Check received on time, recorded late
 - **WHEN** rent of $1,500.00 was due on the 1st with 5 grace days, a $75.00 fee was charged on the 7th, and on the 10th the admin records $1,500.00 received on the 4th with the box ticked
@@ -115,6 +115,14 @@ The system SHALL offer, ticked by default, to waive a charged late fee that stil
 #### Scenario: Not enough to be on time
 - **WHEN** the payment received on the 4th is only $1,000.00 and nothing else was paid
 - **THEN** no waiver is offered
+
+#### Scenario: Month already paid late by other money
+- **WHEN** November's rent was paid online on the 7th, its late fee was charged, and on the 10th the admin records a $1,500.00 check received on the 4th
+- **THEN** the waiver is offered and the check becomes credit
+
+#### Scenario: Money needed by a later month
+- **WHEN** the same check is recorded on December 2nd, when December's rent is owed
+- **THEN** it pays December's rent and no waiver is offered
 
 ### Requirement: A manual payment is recorded once
 The system SHALL record a manual payment once however many times the same submission arrives.
@@ -147,7 +155,7 @@ The system SHALL let an admin void a manual payment once, with a reason of up to
 - **THEN** the response is 409 and nothing changes
 
 ### Requirement: Voiding restores a fee waived with the payment
-The system SHALL make a late fee owed again when the payment whose recording waived it is voided. A fee an admin waived separately SHALL stay waived.
+The system SHALL make a late fee owed again when the payment whose recording waived it is voided. A fee an admin waived separately SHALL stay waived, also when it had first been waived with the payment.
 
 #### Scenario: Fee waived with the payment
 - **WHEN** a payment that waived November's $75.00 fee is voided

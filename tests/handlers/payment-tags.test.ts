@@ -114,6 +114,23 @@ describe('payment-history: who paid and how is kept for online payments', () => 
 		expect(november()[0]).not.toHaveProperty('payerUid');
 	});
 
+	it('a failed payer lookup still gets the payment recorded, without a payer', async () => {
+		const real = db.collection.bind(db);
+		const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const spy = vi.spyOn(db, 'collection').mockImplementation(((name: string) => {
+			if (name === 'users') throw new Error('Firestore is down');
+			return real(name);
+		}) as typeof db.collection);
+		try {
+			expect((await paid('in_y', old)).status).toBe(200);
+		} finally {
+			spy.mockRestore();
+			log.mockRestore();
+		}
+		expect(november()[0]).toMatchObject({ amount: 500, invoiceId: 'in_y' });
+		expect(november()[0]).not.toHaveProperty('payerUid');
+	});
+
 	it('two payments alike in amount and time are both kept', async () => {
 		await paid('in_1', old);
 		await paid('in_2', old);

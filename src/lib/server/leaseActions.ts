@@ -1,4 +1,5 @@
 import type { CollectionReference, DocumentReference, Transaction } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { adminDB } from './admin';
 import { depositRef, loadLedgerRecords } from './balance';
 import { computeLedger, toCents, type Deduction, type Settlement } from './billing';
@@ -15,7 +16,8 @@ export const readerFor = (tx: Transaction) => ({
 
 /**
  * Waives the late fee of one month (`YYYY-MM`): whatever of it is unpaid stops being owed; anything
- * already paid toward it stays recorded. Waiving twice changes nothing.
+ * already paid toward it stays recorded. Waiving twice changes nothing, except that
+ * a fee waived with a manual payment then stays waived if that payment is voided.
  */
 export async function waiveLateFee(
 	leaseId: string,
@@ -33,7 +35,21 @@ export async function waiveLateFee(
 			(f) => f.month.key === month
 		);
 		if (!fee) return 'no-fee';
-		if (fee.waived) return 'waived';
+		if (fee.waived) {
+			// Waived with a manual payment, and now on its own: voiding that payment no longer undoes it.
+			if (records.lateFees[month]?.waivedByPayment) {
+				tx.set(
+					leaseRef.collection('late_fees').doc(month),
+					{
+						waivedAt: now.toISOString(),
+						waivedBy: adminId,
+						waivedByPayment: FieldValue.delete()
+					},
+					{ merge: true }
+				);
+			}
+			return 'waived';
+		}
 		tx.set(
 			leaseRef.collection('late_fees').doc(month),
 			{

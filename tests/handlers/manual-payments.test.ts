@@ -435,6 +435,25 @@ describe('manual-payments: lateness and waivers', () => {
 		expect((await send({ ...check, waiveFees: false, expected: token })).status).toBe(409);
 	});
 
+	it('Scenarios: Month already paid late by other money, and money needed by a later month', async () => {
+		setup();
+		chargeFee();
+		db.seed('leases/lease-1/payment_history/2026', {
+			November: {
+				remainingBalance: 0,
+				transactions: [{ amount: 1500, date: noon('2026-11-07'), invoiceId: 'in_late' }]
+			}
+		});
+		const now = (await preview(check)).json.split!;
+		expect(now.waivable).toEqual([{ label: 'Late fee for November 2026', cents: 7500 }]);
+		expect(now.owedAfterCents).toBe(0);
+
+		setNow('2026-12-02');
+		const later = (await preview({ ...check, applyTo: 'rent' })).json;
+		expect(parts(later)).toEqual([['Rent for December 2026', 150000]]);
+		expect(later.split!.waivable).toEqual([]);
+	});
+
 	it('Scenario: Not enough to be on time; or received late; or not for rent: no offer', async () => {
 		setup();
 		chargeFee();
@@ -555,6 +574,19 @@ describe('manual-payments: Void a manual payment', () => {
 			params: { leaseId: 'lease-1', month: '2026-11' }
 		});
 		await record(check);
+		await voidPayment();
+		expect((await ledger()).owed).toMatchObject({ lateFeesCents: 0, rentCents: 150000 });
+	});
+
+	it('a fee waived with a payment and then with "Waive" stays waived', async () => {
+		setup();
+		chargeFee();
+		await record(check);
+		await call(waivePost, {
+			userID: 'admin-1',
+			params: { leaseId: 'lease-1', month: '2026-11' }
+		});
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).not.toHaveProperty('waivedByPayment');
 		await voidPayment();
 		expect((await ledger()).owed).toMatchObject({ lateFeesCents: 0, rentCents: 150000 });
 	});
@@ -756,7 +788,7 @@ describe('payment-history: pages', () => {
 				}))
 			}
 		});
-		return result.data as { histories: { payments: TenantPayment[] }[] };
+		return result.data as { histories: { payments: TenantPayment[] }[]; leases: unknown[] };
 	};
 
 	it('admins see everything about a manual payment and what voiding it would do', async () => {
@@ -789,6 +821,26 @@ describe('payment-history: pages', () => {
 		expect((await adminPage())[0].voidable!.effect).toBe(
 			'The payment stops counting but stays in the history. This lease will owe $1,500.00 again: rent for November 2026 ($1,500.00). Its credit goes down by $200.00.'
 		);
+	});
+
+	it('gives only the amount once credit from the payment was used by a later month', async () => {
+		setup();
+		await record({ ...check, amount: 1700 });
+		setNow('2026-12-02');
+		expect(await owed()).toBe(130000);
+		expect((await adminPage())[0].voidable!.effect).toBe(
+			'The payment stops counting but stays in the history. This lease will owe $1,700.00 more.'
+		);
+		await voidPayment();
+		expect(await owed()).toBe(300000);
+	});
+
+	it('a history that cannot be read leaves the rest of the payment page working', async () => {
+		setup();
+		db.seed('leases/lease-1/manual_payments/broken', { amountCents: 100 });
+		const page = await tenantPage('alex');
+		expect(page.histories).toMatchObject([{ leaseId: 'lease-1', payments: null }]);
+		expect(page.leases).toMatchObject([{ balanceCents: 150000 }]);
 	});
 
 	it('Scenario: Cash receipt: both tenants see it, with exactly the allowed fields', async () => {

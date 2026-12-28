@@ -405,7 +405,9 @@
 						>
 					</h3>
 				{/if}
-				{#if history.payments.length === 0}
+				{#if !history.payments}
+					<p>Your payments could not be loaded. Reload the page to try again.</p>
+				{:else if history.payments.length === 0}
 					<p>No payments yet.</p>
 				{:else}
 					<PaymentHistory

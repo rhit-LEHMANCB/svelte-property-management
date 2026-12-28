@@ -19,7 +19,11 @@ export const load = (async (event) => {
 				address,
 				startDate,
 				endDate,
-				payments: await tenantPaymentHistory(id)
+				// Null when it cannot be read: the rest of the page, and paying, still work.
+				payments: await tenantPaymentHistory(id).catch((err) => {
+					console.error(`Payment history of lease ${id} could not be loaded`, err);
+					return null;
+				})
 			}))
 		)
 	]);
