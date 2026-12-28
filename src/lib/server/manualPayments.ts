@@ -617,7 +617,7 @@ export function voidEffect(
 		),
 		...payment.waivedFees.map(
 			(fee) =>
-				`the late fee for ${monthKeyLabel(fee.month)} waived with this payment (${formatCents(fee.cents)})`
+				`the late fee ${payment.waivedFees.length > 1 ? `for ${monthKeyLabel(fee.month)} ` : ''}waived with this payment (${formatCents(fee.cents)})`
 		)
 	];
 	const covered =

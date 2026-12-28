@@ -4,6 +4,7 @@
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
 	import { refresh } from '$lib/Hooks/refresh';
 	import { getToastStore } from '$lib/ui';
+	import LeaseBalance from '$lib/Components/Leases/LeaseBalance.svelte';
 	import Field from '$lib/Components/Forms/Field.svelte';
 	import FormActions from '$lib/Components/Shell/FormActions.svelte';
 	import Notice from '$lib/Components/Shell/Notice.svelte';
@@ -77,33 +78,7 @@
 </script>
 
 <div class="space-y-2 text-sm" aria-label="Billing">
-	<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-		<dt class="opacity-70">Owed</dt>
-		<dd>
-			{money(billing.totalCents)}
-			{#if billing.totalCents > 0 && billing.dueDate}
-				<span class="opacity-70">(due {billing.dueDate})</span>
-			{/if}
-		</dd>
-		{#if billing.creditCents > 0}
-			<dt class="opacity-70">Credit</dt>
-			<dd>{money(billing.creditCents)}</dd>
-		{/if}
-		{#if billing.deposit.amountCents > 0 || billing.deposit.paidCents > 0}
-			<dt class="opacity-70">Deposit</dt>
-			<dd class="flex flex-wrap items-center gap-2">
-				<span>
-					{money(billing.deposit.amountCents)}, {money(billing.deposit.paidCents)} paid{#if !billing.deposit.settled},
-						{money(billing.deposit.heldCents)} held{/if}
-				</span>
-				{#if billing.deposit.toSettle}
-					<span class="badge preset-filled-warning-500">Deposit to settle</span>
-				{:else if billing.deposit.settled}
-					<span class="badge preset-tonal">Settled</span>
-				{/if}
-			</dd>
-		{/if}
-	</dl>
+	<LeaseBalance {billing} />
 
 	{#if billing.deposit.settled && billing.deposit.settlement}
 		<p>

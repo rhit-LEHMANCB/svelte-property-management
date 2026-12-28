@@ -5,7 +5,6 @@
 	import PageHeader from '$lib/Components/Shell/PageHeader.svelte';
 	import PageBody from '$lib/Components/Shell/PageBody.svelte';
 	import Card from '$lib/Components/Shell/Card.svelte';
-	import FormActions from '$lib/Components/Shell/FormActions.svelte';
 	import Field from '$lib/Components/Forms/Field.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -13,7 +12,9 @@
 	import { successToast } from '$lib/Hooks/toasts';
 	import { refresh } from '$lib/Hooks/refresh';
 	import PaymentDialog from '$lib/Components/Payments/PaymentDialog.svelte';
+	import PaymentHistory from '$lib/Components/Payments/PaymentHistory.svelte';
 	import type { OneTimeMethod } from '$lib/fees';
+	import type { TenantPayment } from '$lib/paymentTypes';
 
 	type LeaseBalance = {
 		id: string;
@@ -41,7 +42,14 @@
 			} | null;
 		};
 	};
-	let { data }: { data: { leases: LeaseBalance[] } } = $props();
+	type LeaseHistory = {
+		leaseId: string;
+		address: string;
+		startDate: string;
+		endDate: string | null;
+		payments: TenantPayment[];
+	};
+	let { data }: { data: { leases: LeaseBalance[]; histories: LeaseHistory[] } } = $props();
 
 	// The due date is a calendar day (YYYY-MM-DD); parse it as local so it is not shifted a day.
 	const dueDateOf = (lease: LeaseBalance) =>
@@ -294,108 +302,129 @@
 				</div>
 			{/each}
 		</Card>
-		<div class="flex flex-col gap-4">
-			{#if data.leases.length > 0}
-				<Card as="section" title="Autopay">
-					{#each data.leases as lease (lease.id)}
-						{@const autopay = lease.autopay}
-						<div class="flex flex-col gap-2" data-autopay>
-							{#if data.leases.length > 1}<h3 class="font-semibold">{lease.address}</h3>{/if}
-							{#if autopay.enrollment}
-								<p>
-									Autopay is <strong>on</strong> with your
-									<strong>{autopay.enrollment.method}</strong>, paying
-									<strong
-										>{autopay.enrollment.amountCents === null
-											? 'Full balance'
-											: currency.format(autopay.enrollment.amountCents / 100)}</strong
-									> on each due date.
-								</p>
-								{#if autopay.enrollment.type === 'card'}
-									<p class="text-sm opacity-80">Card payments include a transaction fee of 3%.</p>
-								{/if}
-								<div class="flex flex-wrap items-center gap-2">
-									<button
-										data-needs-hydration
-										class="btn preset-tonal"
-										onclick={() => changeAutopayAmount(lease)}>Change amount</button
-									>
-									<button
-										data-needs-hydration
-										class="btn preset-tonal-error"
-										onclick={() => turnOffAutopay(lease)}>Turn off autopay</button
-									>
-								</div>
-							{:else}
-								<p class="text-sm opacity-80">
-									Save a card or bank account and we charge it on each due date. Bank accounts have
-									no fee; cards include a transaction fee of 3%.
-								</p>
-								<Field
-									label="Amount"
-									hint="(optional)"
-									errors={autopayProblems[lease.id] ? [autopayProblems[lease.id]!] : undefined}
+		{#if data.leases.length > 0}
+			<Card as="section" title="Autopay">
+				{#each data.leases as lease (lease.id)}
+					{@const autopay = lease.autopay}
+					<div class="flex flex-col gap-2" data-autopay>
+						{#if data.leases.length > 1}<h3 class="font-semibold">{lease.address}</h3>{/if}
+						{#if autopay.enrollment}
+							<p>
+								Autopay is <strong>on</strong> with your
+								<strong>{autopay.enrollment.method}</strong>, paying
+								<strong
+									>{autopay.enrollment.amountCents === null
+										? 'Full balance'
+										: currency.format(autopay.enrollment.amountCents / 100)}</strong
+								> on each due date.
+							</p>
+							{#if autopay.enrollment.type === 'card'}
+								<p class="text-sm opacity-80">Card payments include a transaction fee of 3%.</p>
+							{/if}
+							<div class="flex flex-wrap items-center gap-2">
+								<button
+									data-needs-hydration
+									class="btn preset-tonal"
+									onclick={() => changeAutopayAmount(lease)}>Change amount</button
 								>
-									{#snippet children({ attrs, invalid })}
-										<div class="flex flex-wrap items-center gap-2">
-											<input
-												{...attrs}
-												class="input w-48"
-												class:input-error={invalid}
-												type="number"
-												min="0.01"
-												step="0.01"
-												placeholder="Full balance"
-												bind:value={autopayAmounts[lease.id]}
-												oninput={() => {
-													// Once shown, the message follows what is typed.
-													if (autopayProblems[lease.id])
-														autopayProblems[lease.id] = amountProblem(autopayAmounts[lease.id]);
-												}}
-											/>
-											<button
-												data-needs-hydration
-												class="btn preset-tonal"
-												disabled={busy}
-												aria-label={data.leases.length > 1
-													? `Set up autopay for ${lease.address}`
-													: undefined}
-												onclick={() => startAutopay(lease)}>Set up autopay</button
-											>
-										</div>
-									{/snippet}
-								</Field>
-							{/if}
-							{#if autopay.charge?.state === 'pending' || autopay.charge?.state === 'claimed'}
-								<p class="text-sm" role="status">
-									An autopay payment of {currency.format(autopay.charge.amountCents / 100)} started on
-									{shortDate(autopay.charge.day)} is processing.
-								</p>
-							{:else if autopay.charge?.state === 'failed'}
-								<p class="text-error-700-300 text-sm" role="status">
-									Your autopay payment of {currency.format(autopay.charge.amountCents / 100)} on
-									{shortDate(autopay.charge.day)} did not go through. We will try again tomorrow.
-								</p>
-							{:else if autopay.charge?.state === 'gave-up'}
-								<p class="text-error-700-300 text-sm" role="status">
-									Autopay could not charge {currency.format(autopay.charge.amountCents / 100)} after several
-									tries (last on {shortDate(autopay.charge.day)}). Please make a payment.
-								</p>
-							{/if}
-						</div>
-					{/each}
-				</Card>
-			{/if}
-			<Card as="section" title="Payment history">
-				<p class="opacity-80">
-					See past payments and manage saved payment methods in the Stripe portal.
-				</p>
-				<FormActions>
-					<button data-needs-hydration class="btn preset-tonal" onclick={startCustomerPortal}
-						>Open the Stripe portal</button
-					>
-				</FormActions>
+								<button
+									data-needs-hydration
+									class="btn preset-tonal-error"
+									onclick={() => turnOffAutopay(lease)}>Turn off autopay</button
+								>
+							</div>
+						{:else}
+							<p class="text-sm opacity-80">
+								Save a card or bank account and we charge it on each due date. Bank accounts have no
+								fee; cards include a transaction fee of 3%.
+							</p>
+							<Field
+								label="Amount"
+								hint="(optional)"
+								errors={autopayProblems[lease.id] ? [autopayProblems[lease.id]!] : undefined}
+							>
+								{#snippet children({ attrs, invalid })}
+									<div class="flex flex-wrap items-center gap-2">
+										<input
+											{...attrs}
+											class="input w-48"
+											class:input-error={invalid}
+											type="number"
+											min="0.01"
+											step="0.01"
+											placeholder="Full balance"
+											bind:value={autopayAmounts[lease.id]}
+											oninput={() => {
+												// Once shown, the message follows what is typed.
+												if (autopayProblems[lease.id])
+													autopayProblems[lease.id] = amountProblem(autopayAmounts[lease.id]);
+											}}
+										/>
+										<button
+											data-needs-hydration
+											class="btn preset-tonal"
+											disabled={busy}
+											aria-label={data.leases.length > 1
+												? `Set up autopay for ${lease.address}`
+												: undefined}
+											onclick={() => startAutopay(lease)}>Set up autopay</button
+										>
+									</div>
+								{/snippet}
+							</Field>
+						{/if}
+						{#if autopay.charge?.state === 'pending' || autopay.charge?.state === 'claimed'}
+							<p class="text-sm" role="status">
+								An autopay payment of {currency.format(autopay.charge.amountCents / 100)} started on
+								{shortDate(autopay.charge.day)} is processing.
+							</p>
+						{:else if autopay.charge?.state === 'failed'}
+							<p class="text-error-700-300 text-sm" role="status">
+								Your autopay payment of {currency.format(autopay.charge.amountCents / 100)} on
+								{shortDate(autopay.charge.day)} did not go through. We will try again tomorrow.
+							</p>
+						{:else if autopay.charge?.state === 'gave-up'}
+							<p class="text-error-700-300 text-sm" role="status">
+								Autopay could not charge {currency.format(autopay.charge.amountCents / 100)} after several
+								tries (last on {shortDate(autopay.charge.day)}). Please make a payment.
+							</p>
+						{/if}
+					</div>
+				{/each}
 			</Card>
-		</div>
+		{/if}
 	</div>
+	<Card as="section" title="Payment history">
+		{#each data.histories as history (history.leaseId)}
+			<div class="space-y-3" data-history={history.leaseId}>
+				{#if data.histories.length > 1}
+					<h3 class="font-semibold">
+						{history.address}
+						<span class="text-sm font-normal opacity-80"
+							>{history.startDate} to {history.endDate ?? 'month to month'}</span
+						>
+					</h3>
+				{/if}
+				{#if history.payments.length === 0}
+					<p>No payments yet.</p>
+				{:else}
+					<PaymentHistory
+						payments={history.payments}
+						label={data.histories.length > 1 ? `Payments for ${history.address}` : 'Payments'}
+						limit={10}
+					/>
+				{/if}
+			</div>
+		{:else}
+			<p>No payments yet.</p>
+		{/each}
+		<div
+			class="border-surface-300-700 flex flex-wrap items-center justify-between gap-3 border-t pt-4"
+		>
+			<p class="text-sm opacity-80">Manage saved payment methods in the Stripe portal.</p>
+			<button data-needs-hydration class="btn preset-tonal" onclick={startCustomerPortal}
+				>Open the Stripe portal</button
+			>
+		</div>
+	</Card>
 </PageBody>

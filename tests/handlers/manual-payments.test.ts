@@ -126,9 +126,11 @@ describe('manual-payments: Record a manual payment', () => {
 			},
 			voidedAt: null
 		});
-		const [transaction] = (db.peek('leases/lease-1/payment_history/2026') as any)
-			.November // eslint-disable-line @typescript-eslint/no-explicit-any
-		.transactions;
+		const [transaction] = (
+			db.peek('leases/lease-1/payment_history/2026') as {
+				November: { transactions: { date: { toDate(): Date } }[] };
+			}
+		).November.transactions;
 		expect(transaction).toMatchObject({ amount: 1500, manualPaymentId: ID, payerUid: 'alex' });
 		expect(transaction).not.toHaveProperty('fee');
 		expect(transaction.date.toDate()).toEqual(noon('2026-11-04'));
@@ -749,7 +751,7 @@ describe('payment-history: pages', () => {
 			voidable: {
 				id: ID,
 				effect:
-					'The payment stops counting but stays in the history. This lease will owe $1,575.00 again: rent for November 2026 ($1,500.00) and the late fee for November 2026 waived with this payment ($75.00).'
+					'The payment stops counting but stays in the history. This lease will owe $1,575.00 again: rent for November 2026 ($1,500.00) and the late fee waived with this payment ($75.00).'
 			}
 		});
 	});

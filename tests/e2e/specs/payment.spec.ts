@@ -183,14 +183,19 @@ test.describe('rent-payments', () => {
 		await page.goto('/payment');
 		await page.waitForLoadState('networkidle');
 
-		const status = await page.evaluate(async (leaseId) => {
-			const response = await fetch('/api/stripe/create-checkout-session/payment', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ amount: 1000.01, leaseId, method: 'card' })
-			});
-			return response.status;
-		}, LEASE_ID);
+		// One cent over one month of rent, or two once next month is payable.
+		const amount = (nextMonthPayable() ? 2000 : 1000) + 0.01;
+		const status = await page.evaluate(
+			async ({ leaseId, amount }) => {
+				const response = await fetch('/api/stripe/create-checkout-session/payment', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ amount, leaseId, method: 'card' })
+				});
+				return response.status;
+			},
+			{ leaseId: LEASE_ID, amount }
+		);
 
 		expect(status).toBe(400);
 		expect(await recorded()).toHaveLength(0);
