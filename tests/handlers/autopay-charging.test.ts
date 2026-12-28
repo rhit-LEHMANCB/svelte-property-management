@@ -704,13 +704,102 @@ describe('autopay: review fixes', () => {
 		]);
 	});
 
-	it('Scenario: Crashed run: an unpaid charge does not hold off late fees for good', async () => {
+	it('Scenario: Crashed run: a rerun on the same day charges nobody else either', async () => {
+		setup();
+		enroll('t2');
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_left', status: 'paid' });
+		vi.setSystemTime(new Date('2026-11-01T20:00:00.000Z'));
+		await run();
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded' });
+		expect(invoices()).toHaveLength(0);
+	});
+
+	it('Scenario: Crashed run, Stripe unavailable: nobody is charged, no late fee, and the run is retried', async () => {
+		setup({ graceDays: 0 });
+		enroll('t2');
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockRejectedValue(new Error('stripe down'));
+		await runOn('2026-11-02');
+		expect(invoices()).toHaveLength(0);
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
+		const { runs } = db.peek('_jobs/daily/runs/2026-11-02') as { runs: { errors: string[] }[] };
+		expect(runs[0].errors).toEqual([
+			'lease lease-1: autopay: could not check autopay invoice in_left: stripe down'
+		]);
+	});
+
+	it('Scenario: Crashed run, not paid: a payment that keeps erroring does not hold off late fees', async () => {
+		setup();
+		enroll('t1');
+		services.stripe.invoices.pay.mockRejectedValue(new Error('no such payment method'));
+		services.stripe.invoices.retrieve.mockImplementation(async (id: string) => ({
+			id,
+			status: 'open',
+			payment_intent: { status: 'requires_payment_method' }
+		}));
+		for (const day of ['01', '02', '03', '04', '05', '06', '07']) await runOn(`2026-11-${day}`);
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+	});
+
+	it('Scenario: Crashed run, not paid: the invoice is voided when nothing continues the charge', async () => {
+		setup({ lateFee: 0 });
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_left', status: 'open' });
+		await runOn('2026-11-02');
+		expect(services.stripe.invoices.voidInvoice).toHaveBeenCalledWith('in_left');
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'failed' });
+	});
+
+	it('Scenario: Crashed run, not paid: a draft invoice deleted since does not block the lease', async () => {
+		setup({ graceDays: 0 });
+		enroll('t1');
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockRejectedValue(
+			Object.assign(new Error('No such invoice'), { code: 'resource_missing' })
+		);
+		await runOn('2026-11-02');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+		expect(invoices()).toHaveLength(1);
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded', attempts: 1 });
+	});
+
+	it('Scenario: Crashed run, not paid: a charge that never got an invoice is closed too, even if another charge errors', async () => {
+		setup({ lateFee: 0 });
+		enroll('t2');
+		crashedClaim();
+		const path = 'leases/lease-1/autopay_charges/2026-11-01_t1';
+		db.seed(path, { ...(db.peek(path) as Record<string, unknown>), invoiceId: null });
+		services.stripe.invoices.pay.mockRejectedValue(new Error('stripe down'));
+		await runOn('2026-11-02');
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'failed' });
+	});
+
+	it('Scenario: Paid but not recorded: a bank payment recorded by hand is cleared as the Stripe doc says', async () => {
+		setup();
+		enroll('t1', null, 'us_bank_account');
+		processing();
+		await runOn('2026-11-01');
+		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_auto_1', status: 'paid' });
+		await runOn('2026-11-07');
+		expect(warningsOn('2026-11-07')).toHaveLength(1);
+		const path = 'leases/lease-1/autopay_charges/2026-11-01_t1';
+		db.seed(path, {
+			...(db.peek(path) as Record<string, unknown>),
+			state: 'succeeded',
+			recordedAt: '2026-11-07T15:00:00.000Z'
+		});
+		await runOn('2026-11-08');
+		expect(warningsOn('2026-11-08')).toEqual([]);
+		// Late fees work again: here nothing was recorded for the rent.
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+	});
+
+	it('Scenario: Crashed run, not paid: no hold on late fees', async () => {
 		setup({ graceDays: 0 });
 		crashedClaim();
 		services.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_left', status: 'void' });
 		await runOn('2026-11-02');
-		expect(db.peek('leases/lease-1/late_fees/2026-11')).toBeUndefined();
-		await runOn('2026-11-05');
 		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
 	});
 

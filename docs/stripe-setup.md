@@ -31,9 +31,9 @@ with this list. If a payment is missing from the app, resend its `invoice.paymen
 from the same page; an event delivered twice is recorded once.
 
 Stripe only resends recent events. If an autopay payment is too old for that, record it on the lease
-by hand, then set `recordedAt` (an ISO date string) on its document in
-`leases/{id}/autopay_charges`. Until then the daily job keeps reporting it, counts the money as on
-its way and charges the lease no late fees.
+by hand, then on its document in `leases/{id}/autopay_charges` set `state` to `succeeded` and
+`recordedAt` to an ISO date string. Both are needed. Until then the daily job keeps reporting it,
+counts the money as on its way and charges the lease no late fees.
 
 ## What the app enforces at startup
 

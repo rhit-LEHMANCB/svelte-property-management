@@ -162,8 +162,10 @@ what has been recorded against it; nothing is written by a scheduled job.
   `gave-up`). A declined charge moves to the next tenant and is retried on the next 3 daily runs. A
   late fee added meanwhile joins those retries but does not restart them (it has its own only when
   nothing else is owed); the next rent or deposit due date does, and charges everything overdue.
-  While a charge is `pending` (ACH settling), the lease is not charged late fees. Stripe dashboard
-  steps are in [docs/stripe-setup.md](docs/stripe-setup.md#autopay).
+  While a charge is `pending` (ACH settling), or paid but not recorded yet, the lease is not charged
+  late fees. A charge left `claimed` by a run that died is checked with Stripe first; if Stripe cannot
+  be asked, nobody on that lease is charged, no late fee is added and the run answers 500. Stripe
+  dashboard steps are in [docs/stripe-setup.md](docs/stripe-setup.md#autopay).
 
 ### Daily billing job
 

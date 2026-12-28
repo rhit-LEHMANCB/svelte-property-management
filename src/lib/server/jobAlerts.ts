@@ -16,7 +16,7 @@ const ERROR_REPEAT_DAYS = 1;
 const WARNING_REPEAT_DAYS = 7;
 
 /** A problem an admin was not emailed, kept until they are. No email: no admin could be looked up. */
-type Unsent = { email: string | null; problem: string; date: string };
+type Unsent = { email: string | null; problem: string; date: string; repeatDays?: number };
 
 /** The stored state of the reports. */
 type Alerts = {
@@ -66,23 +66,35 @@ export async function reportJobProblems(run: {
 			if (emails.length === 0) throw new Error('no admin user has an email address');
 		} catch (err) {
 			console.error(`Could not report the daily job's problems: ${String(err)}`);
-			const known = new Set(kept.filter((u) => u.email === null).map((u) => u.problem));
-			const current = [...new Set([...run.errors, ...run.warnings])];
+			const current = [
+				...new Map([
+					...run.warnings.map((problem) => [problem, WARNING_REPEAT_DAYS] as const),
+					...run.errors.map((problem) => [problem, ERROR_REPEAT_DAYS] as const)
+				])
+			];
 			await save([
-				...kept,
-				...current
-					.filter((problem) => !known.has(problem))
-					.map((problem) => ({ email: null, problem, date: run.date }))
+				// One entry per problem, with the last day it came up.
+				...kept.filter(
+					(u) => u.email !== null || !current.some(([problem]) => problem === u.problem)
+				),
+				...current.map(([problem, repeatDays]) => ({
+					email: null,
+					problem,
+					date: run.date,
+					repeatDays
+				}))
 			]);
 			return 0;
 		}
 		const sent = new Set<string>();
 		const unsent: Unsent[] = [];
 		for (const email of emails) {
-			const isNew = (repeatDays: number) => (problem: string) => {
+			const isDue = (problem: string, repeatDays: number, date: string) => {
 				const day = reported[keyOf(email, problem)];
-				return !day || addDays(day, repeatDays) <= run.date;
+				return !day || addDays(day, repeatDays) <= date;
 			};
+			const isNew = (repeatDays: number) => (problem: string) =>
+				isDue(problem, repeatDays, run.date);
 			const current = [
 				...new Set([
 					...run.errors.filter(isNew(ERROR_REPEAT_DAYS)),
@@ -91,6 +103,10 @@ export async function reportJobProblems(run: {
 			];
 			const earlier = kept
 				.filter((u) => (u.email ?? email) === email && !current.includes(u.problem))
+				// Kept while nobody could be looked up: this admin may have been emailed it shortly before.
+				.filter(
+					(u) => u.email !== null || isDue(u.problem, u.repeatDays ?? WARNING_REPEAT_DAYS, u.date)
+				)
 				.filter((u, i, all) => all.findIndex((other) => other.problem === u.problem) === i)
 				.map((u) => ({ ...u, email }));
 			if (current.length + earlier.length === 0) continue;
@@ -108,7 +124,15 @@ export async function reportJobProblems(run: {
 				});
 			} catch (err) {
 				console.error(`Could not email an admin about the daily job: ${String(err)}`);
-				unsent.push(...earlier, ...current.map((problem) => ({ email, problem, date: run.date })));
+				unsent.push(
+					...earlier,
+					...current.map((problem) => ({
+						email,
+						problem,
+						date: run.date,
+						repeatDays: run.errors.includes(problem) ? ERROR_REPEAT_DAYS : WARNING_REPEAT_DAYS
+					}))
+				);
 				continue;
 			}
 			for (const problem of [...current, ...earlier.map((u) => u.problem)]) {
