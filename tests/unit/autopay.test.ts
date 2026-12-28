@@ -87,7 +87,7 @@ describe('autopay: Transaction fee by payment method', () => {
 
 describe('autopay: Autopay charge in the daily job (planning)', () => {
 	it('Scenario: Charge on the due date: the one enrolled tenant is charged what is owed', () => {
-		expect(plan('2026-11-01', [enrolled('t1')])).toMatchObject({
+		expect(plan('2026-11-01', [enrolled('t1')])).toEqual({
 			cycleKey: '2026-11-01',
 			charges: [{ uid: 't1', attempt: 1, amountCents: 100000 }]
 		});
@@ -95,14 +95,14 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 
 	it('Scenario: Amount cap and next tenant: $300 then $700', () => {
 		const result = plan('2026-11-01', [enrolled('t2', null, '2026-10-02'), enrolled('t1', 30000)]);
-		expect(result.charges).toMatchObject([
+		expect(result.charges).toEqual([
 			{ uid: 't1', attempt: 1, amountCents: 30000 },
 			{ uid: 't2', attempt: 1, amountCents: 70000 }
 		]);
 	});
 
 	it('Scenario: Never above the balance: a cap above what is owed charges what is owed', () => {
-		expect(plan('2026-11-01', [enrolled('t1', 500000)]).charges).toMatchObject([
+		expect(plan('2026-11-01', [enrolled('t1', 500000)]).charges).toEqual([
 			{ uid: 't1', attempt: 1, amountCents: 100000 }
 		]);
 	});
@@ -111,16 +111,16 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 		const pending = charge('t1', { state: 'pending', amountCents: 100000 });
 		expect(plan('2026-11-01', [enrolled('t1'), enrolled('t2')], [pending]).charges).toEqual([]);
 		const partial = charge('t1', { state: 'pending', amountCents: 40000 });
-		expect(plan('2026-11-01', [enrolled('t1'), enrolled('t2')], [partial]).charges).toMatchObject([
+		expect(plan('2026-11-01', [enrolled('t1'), enrolled('t2')], [partial]).charges).toEqual([
 			{ uid: 't2', attempt: 1, amountCents: 60000 }
 		]);
 	});
 
 	it('a paid charge the webhook has not recorded yet is subtracted; a recorded one is not', () => {
 		const paid = charge('t1', { state: 'succeeded', amountCents: 30000 });
-		expect(
-			plan('2026-11-01', [enrolled('t1', 30000), enrolled('t2')], [paid]).charges
-		).toMatchObject([{ uid: 't2', attempt: 1, amountCents: 70000 }]);
+		expect(plan('2026-11-01', [enrolled('t1', 30000), enrolled('t2')], [paid]).charges).toEqual([
+			{ uid: 't2', attempt: 1, amountCents: 70000 }
+		]);
 		// Once recorded, the ledger itself has the payment.
 		const recorded = { ...paid, recordedAt: '2026-11-01T11:01:00.000Z' };
 		const histories = {
@@ -128,7 +128,7 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 		};
 		expect(
 			plan('2026-11-01', [enrolled('t1', 30000), enrolled('t2')], [recorded], {}, histories).charges
-		).toMatchObject([{ uid: 't2', attempt: 1, amountCents: 70000 }]);
+		).toEqual([{ uid: 't2', attempt: 1, amountCents: 70000 }]);
 	});
 
 	it('a claim held by another run counts as in flight and is not charged again', () => {
@@ -145,7 +145,7 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 			tenantIds: ['t1'],
 			otherInFlightCents: 60000
 		});
-		expect(result.charges).toMatchObject([{ uid: 't1', attempt: 1, amountCents: 40000 }]);
+		expect(result.charges).toEqual([{ uid: 't1', attempt: 1, amountCents: 40000 }]);
 		const covered = planAutopay({
 			ledger: ledgerOn('2026-11-01'),
 			enrollments: [enrolled('t1')],
@@ -167,7 +167,7 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 			tenantIds: ['t1'],
 			isStaleClaim: () => true
 		});
-		expect(result.charges).toMatchObject([{ uid: 't1', attempt: 2, amountCents: 100000 }]);
+		expect(result.charges).toEqual([{ uid: 't1', attempt: 2, amountCents: 100000 }]);
 	});
 
 	it('Scenario: Nothing due: rent payable early is not charged before its due date', () => {
@@ -182,17 +182,17 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 		// November is unpaid; on Nov 25 December is payable (counted in the balance) but not due.
 		const ledger = ledgerOn('2026-11-25', { lateFee: 0 });
 		expect(ledger.totalCents).toBe(200000);
-		expect(dueNow(ledger)).toMatchObject({ cycleKey: '2026-11-01', dueCents: 100000 });
+		expect(dueNow(ledger)).toEqual({ cycleKey: '2026-11-01', dueCents: 100000 });
 	});
 
 	it('a later due date starts a new cycle with the whole overdue amount', () => {
 		const ledger = ledgerOn('2026-12-01', { lateFee: 0 });
-		expect(dueNow(ledger)).toMatchObject({ cycleKey: '2026-12-01', dueCents: 200000 });
+		expect(dueNow(ledger)).toEqual({ cycleKey: '2026-12-01', dueCents: 200000 });
 	});
 
 	it('Scenario: Ended lease: what is still owed is charged', () => {
 		const result = plan('2027-01-10', [enrolled('t1')], [], { endDate: '2026-11-30', lateFee: 0 });
-		expect(result).toMatchObject({
+		expect(result).toEqual({
 			cycleKey: '2026-11-01',
 			charges: [{ uid: 't1', attempt: 1, amountCents: 100000 }]
 		});
@@ -204,25 +204,25 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 		};
 		expect(plan('2026-11-02', [enrolled('t1')], [], {}, histories).charges).toEqual([]);
 		// A tenant whose cap leaves less than $0.50 for the next tenant: the next is skipped.
-		expect(plan('2026-11-01', [enrolled('t1', 99970), enrolled('t2')]).charges).toMatchObject([
+		expect(plan('2026-11-01', [enrolled('t1', 99970), enrolled('t2')]).charges).toEqual([
 			{ uid: 't1', attempt: 1, amountCents: 99970 }
 		]);
 	});
 
 	it('Scenario: Card declined: the failed tenant is skipped today and the next one is charged everything', () => {
 		const failed = charge('t1', { state: 'failed', attempts: 1, lastAttemptDay: '2026-11-01' });
-		expect(
-			plan('2026-11-01', [enrolled('t1', 30000), enrolled('t2')], [failed]).charges
-		).toMatchObject([{ uid: 't2', attempt: 1, amountCents: 100000 }]);
+		expect(plan('2026-11-01', [enrolled('t1', 30000), enrolled('t2')], [failed]).charges).toEqual([
+			{ uid: 't2', attempt: 1, amountCents: 100000 }
+		]);
 	});
 
 	it('Scenario: Retries: each later day is the next attempt, up to 4', () => {
 		const failed = (attempts: number, day: string) =>
 			charge('t1', { state: 'failed', attempts, lastAttemptDay: day });
-		expect(plan('2026-11-02', [enrolled('t1')], [failed(1, '2026-11-01')]).charges).toMatchObject([
+		expect(plan('2026-11-02', [enrolled('t1')], [failed(1, '2026-11-01')]).charges).toEqual([
 			{ uid: 't1', attempt: 2, amountCents: 100000 }
 		]);
-		expect(plan('2026-11-04', [enrolled('t1')], [failed(3, '2026-11-03')]).charges).toMatchObject([
+		expect(plan('2026-11-04', [enrolled('t1')], [failed(3, '2026-11-03')]).charges).toEqual([
 			{ uid: 't1', attempt: 4, amountCents: 100000 }
 		]);
 		expect(plan('2026-11-05', [enrolled('t1')], [failed(4, '2026-11-04')]).charges).toEqual([]);
@@ -266,21 +266,25 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 				enrollments: [enrolled('t1'), enrolled('t2', null, '2026-10-02')],
 				tenantIds: ['t1', 't2']
 			});
-			expect(result.charges).toMatchObject([{ uid: 't2', attempt: 1, amountCents: 105000 }]);
+			expect(result.charges).toEqual([{ uid: 't2', attempt: 1, amountCents: 105000 }]);
 		});
 
 		it('a failed charge keeps counting its attempts, now with the fee', () => {
 			const failed = charge('t1', { state: 'failed', attempts: 2, lastAttemptDay: '2026-11-06' });
-			expect(withFee([failed]).charges).toEqual([
-				{ uid: 't1', cycleKey: '2026-11-01', attempt: 3, amountCents: 105000 }
-			]);
+			expect(withFee([failed]).charges).toEqual([{ uid: 't1', attempt: 3, amountCents: 105000 }]);
 		});
 
 		it('a crashed charge is continued instead of a second one being made', () => {
 			const claimed = charge('t1', { state: 'claimed', attempts: 1 });
-			expect(withFee([claimed], { isStaleClaim: () => true }).charges).toMatchObject([
-				{ cycleKey: '2026-11-01', attempt: 1 }
-			]);
+			expect(withFee([claimed], { isStaleClaim: () => true })).toEqual({
+				cycleKey: '2026-11-01',
+				charges: [{ uid: 't1', attempt: 1, amountCents: 105000 }]
+			});
+		});
+
+		it('a tenant who paid their capped amount is not charged again for the same due date', () => {
+			const paid = charge('t1', { state: 'succeeded', recordedAt: 'x', amountCents: 30000 });
+			expect(withFee([paid], { enrollments: [enrolled('t1', 30000)] }).charges).toEqual([]);
 		});
 
 		it('only the fee is owed: it is its own due date', () => {
@@ -301,9 +305,10 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 				today: '2026-11-07',
 				tenantIds: ['t1']
 			});
-			expect(result.charges).toEqual([
-				{ uid: 't1', cycleKey: '2026-11-07', attempt: 1, amountCents: 5000 }
-			]);
+			expect(result).toEqual({
+				cycleKey: '2026-11-07',
+				charges: [{ uid: 't1', attempt: 1, amountCents: 5000 }]
+			});
 		});
 	});
 
@@ -331,7 +336,7 @@ describe('autopay: Autopay charge in the daily job (planning)', () => {
 			today: '2026-11-01',
 			tenantIds: ['t1']
 		});
-		expect(result.charges).toMatchObject([{ uid: 't1', attempt: 1, amountCents: 30000 }]);
+		expect(result.charges).toEqual([{ uid: 't1', attempt: 1, amountCents: 30000 }]);
 	});
 });
 

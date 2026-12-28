@@ -13,8 +13,7 @@ import {
 	planAutopay,
 	type ChargeFailure,
 	type ChargeRecord,
-	type Enrollment,
-	type PlannedCharge
+	type Enrollment
 } from './autopay';
 import { chargesRef, loadCharges, loadEnrollments } from './autopayStore';
 import { bankInFlightCents, loadBankPayments } from './bankPayments';
@@ -207,7 +206,8 @@ async function settleLeftover(invoiceId: string) {
  */
 async function claim(
 	ref: DocumentReference,
-	planned: PlannedCharge & { feeCents: number },
+	planned: { uid: string; attempt: number; amountCents: number; feeCents: number },
+	cycleKey: string,
 	token: string,
 	now: Date
 ) {
@@ -224,7 +224,7 @@ async function claim(
 		}
 		const record: ChargeRecord = {
 			uid: planned.uid,
-			cycleKey: planned.cycleKey,
+			cycleKey,
 			state: 'claimed',
 			attempts: continuing ? existing!.attempts : planned.attempt,
 			lastAttemptDay: today,
@@ -247,7 +247,7 @@ async function claim(
 /** Records how a claimed charge ended, unless the webhook already settled it. */
 async function finish(
 	ref: DocumentReference,
-	token: string,
+	token: string | undefined,
 	update: Omit<Partial<ChargeRecord>, 'failures'> & { failures?: unknown }
 ) {
 	await adminDB.runTransaction(async (tx) => {
@@ -287,14 +287,16 @@ const PENDING_CHECK_DAYS = 1;
  * Settles pending charges whose `invoice.payment_failed` never arrived: a void or unpaid invoice is
  * a failure, so its attempt counts, late fees resume and the charge is retried. A paid invoice is
  * left to the webhook, which records the payment (Stripe redelivers for days), but it is reported:
- * until its event arrives the lease shows the money as owed.
+ * until its event arrives the lease shows the money as owed. A run that died after paying leaves a
+ * `claimed` charge, which is checked too; when paid it counts as on its way, like any other.
  */
 async function checkPendingCharges(
 	leaseRef: DocumentReference,
 	charges: ChargeRecord[],
-	today: string,
+	now: Date,
 	warnings: string[]
 ) {
+	const today = businessToday(now);
 	const reportUnrecorded = (invoiceId: string) =>
 		warnings.push(
 			`lease ${leaseRef.id}: autopay invoice ${invoiceId} was paid at Stripe but is not recorded; resend its invoice.payment_succeeded event`
@@ -305,17 +307,21 @@ async function checkPendingCharges(
 	for (const charge of old.filter((c) => c.state === 'succeeded' && !c.recordedAt)) {
 		reportUnrecorded(charge.invoiceId!);
 	}
-	for (const charge of old.filter((c) => c.state === 'pending')) {
+	for (const charge of old.filter((c) => c.state === 'pending' || isStaleCharge(c, now))) {
 		try {
 			const invoice = await stripe.invoices.retrieve(charge.invoiceId!, {
 				expand: ['payment_intent']
 			});
+			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
 			if (invoice.status === 'paid') {
+				if (charge.state === 'claimed') {
+					await finish(ref, charge.claimToken, { state: 'succeeded', error: null });
+				}
 				reportUnrecorded(charge.invoiceId!);
 				continue;
 			}
-			if (outcomeOf(invoice) === 'pending') continue;
-			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
+			// An unpaid crashed charge is continued, or started over, by its next attempt.
+			if (charge.state === 'claimed' || outcomeOf(invoice) === 'pending') continue;
 			const failed = await failPendingCharge(ref, charge.invoiceId!, today, declineReason(invoice));
 			if (failed && invoice.status === 'open') await voidQuietly(charge.invoiceId!);
 		} catch (err) {
@@ -364,7 +370,7 @@ async function chargeLease(
 		loadEnrollments(leaseRef),
 		loadCharges(leaseRef)
 	]);
-	await checkPendingCharges(leaseRef, existingCharges, today, warnings);
+	await checkPendingCharges(leaseRef, existingCharges, now, warnings);
 	if (enrolled.length === 0) return;
 	const tried = new Set<string>();
 
@@ -390,7 +396,7 @@ async function chargeLease(
 			otherInFlightCents: bankInFlightCents(bankPayments)
 		});
 		const next = plan.charges[0];
-		if (!next) break;
+		if (!next || !plan.cycleKey) break;
 		tried.add(next.uid);
 		const enrollment = enrollments.find((e) => e.uid === next.uid)!;
 		const customer = (await adminDB.collection('users').doc(next.uid).get()).data()?.stripeID as
@@ -403,14 +409,14 @@ async function chargeLease(
 		}
 
 		const feeCents = autopayFeeCents(enrollment.type, next.amountCents);
-		const ref = chargesRef(leaseRef).doc(chargeId(next.cycleKey, next.uid));
-		const claimed = await claim(ref, { ...next, feeCents }, token, now);
+		const ref = chargesRef(leaseRef).doc(chargeId(plan.cycleKey, next.uid));
+		const claimed = await claim(ref, { ...next, feeCents }, plan.cycleKey, token, now);
 		if (!claimed) continue;
 
 		const result: AutopayCharge = {
 			leaseId: leaseRef.id,
 			uid: next.uid,
-			cycleKey: next.cycleKey,
+			cycleKey: plan.cycleKey,
 			attempt: claimed.attempts,
 			amountCents: claimed.amountCents,
 			feeCents: claimed.feeCents,
@@ -444,7 +450,7 @@ async function chargeLease(
 			leaseId: leaseRef.id,
 			lease,
 			ledger,
-			cycleKey: next.cycleKey,
+			cycleKey: plan.cycleKey!,
 			enrollment,
 			customer,
 			attempt: result.attempt,

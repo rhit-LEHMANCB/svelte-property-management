@@ -326,6 +326,8 @@ function noticesFor(
 	return notices;
 }
 
+const readLeases = async () => (await adminDB.collection('leases').get()).docs;
+
 export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promise<JobResult> {
 	const token = `${runBy}:${randomUUID()}`;
 	if (!(await takeLock(now, token))) return { kind: 'busy' };
@@ -343,7 +345,13 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 		problemsEmailed: 0
 	};
 	try {
-		const leaseDocs = (await adminDB.collection('leases').get()).docs;
+		const leaseDocs = await readLeases().catch((err) => {
+			// Nothing ran: an error like any other, so it is stored, reported and answered with a 500.
+			summary.errors.push(
+				`could not read the leases: ${err instanceof Error ? err.message : String(err)}`
+			);
+			return [];
+		});
 		for (const doc of leaseDocs) {
 			try {
 				const result = await chargeLateFees(doc.ref, now);

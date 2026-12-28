@@ -198,7 +198,7 @@ describe('autopay: email templates', () => {
 		expect(gaveUp.subject).toBe('Autopay stopped for this payment');
 		expect(gaveUp.text).toContain('please pay on the payment page');
 		expect(gaveUp.text).toContain('will not try again before your next due date');
-		expect(gaveUp.text).toContain('on that date it will charge anything still unpaid');
+		expect(gaveUp.text).toContain('Autopay stays on for your next due date');
 		expect(gaveUp.html).not.toContain('<b>');
 	});
 });

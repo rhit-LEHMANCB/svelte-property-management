@@ -583,6 +583,40 @@ describe('billing-jobs: Problems reach the admins', () => {
 		error.mockRestore();
 	});
 
+	it('Scenario: Report cannot be sent: only the admin whose email failed is tried again', async () => {
+		warned();
+		seedAdmin('admin-2');
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		services.sendEmail.mockImplementation(async (m) => {
+			if (m.to === 'admin-1@example.com') throw new Error('bounced');
+		});
+		setNow('2026-11-07');
+		await run();
+		services.sendEmail.mockReset();
+		services.sendEmail.mockResolvedValue(undefined);
+		setNow('2026-11-08');
+		await run();
+		expect(alerts().map((m) => m.to)).toEqual(['admin-1@example.com']);
+		error.mockRestore();
+	});
+
+	it('Scenario: Whole run fails: the admins are emailed and the response is 500', async () => {
+		setup();
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const collection = db.collection.bind(db);
+		const spy = vi.spyOn(db, 'collection').mockImplementation(((name: string) => {
+			if (name === 'leases') throw new Error('unavailable');
+			return collection(name);
+		}) as typeof db.collection);
+		setNow('2026-11-07');
+		const result = await run();
+		spy.mockRestore();
+		error.mockRestore();
+		expect(result).toMatchObject({ status: 500, json: { leases: 0, errors: 1 } });
+		expect(alerts()).toHaveLength(1);
+		expect(alerts()[0].text).toContain('could not read the leases: unavailable');
+	});
+
 	it('Scenario: Nothing wrong: no email', async () => {
 		setup();
 		setNow('2026-11-07');

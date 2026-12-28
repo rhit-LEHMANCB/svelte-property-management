@@ -9,7 +9,7 @@ An audit of the dev site on 2026-12-28 found that autopay and the daily job ran 
 
 ## What Changes
 
-- A late fee joins the unfinished attempts for the rent or deposit it follows and does not restart them. The next rent or deposit due date still starts new attempts for everything overdue. The give-up email says so.
+- Autopay's attempts belong to rent and deposit due dates. A late fee joins them and does not restart them, or charge a tenant's capped amount twice. It has attempts of its own only when nothing else is owed. The next rent or deposit due date still starts new attempts for everything overdue. The give-up email says so.
 - The daily job logs its warnings, counts them in its response, and emails errors and warnings to every admin: an error at most once a day, an unchanged warning once a week.
 - The daily job warns about autopay invoices paid at Stripe but not recorded after a day.
 - `docs/stripe-setup.md` lists all five webhook events and what breaks without each.

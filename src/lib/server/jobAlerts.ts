@@ -15,14 +15,15 @@ import { renderJobProblemsEmail } from './email-templates';
 const ERROR_REPEAT_DAYS = 1;
 const WARNING_REPEAT_DAYS = 7;
 
-/** `reported`: a hash of each problem's text to the day it was last emailed. */
+/** `reported`: a hash of each admin and problem to the day that admin was last emailed it. */
 const alertsRef = () => adminDB.collection('_jobs').doc('daily-alerts');
 
-const keyOf = (problem: string) => createHash('sha256').update(problem).digest('hex').slice(0, 32);
+const keyOf = (email: string, problem: string) =>
+	createHash('sha256').update(`${email}\n${problem}`).digest('hex').slice(0, 32);
 
 /**
- * Emails every admin the problems not emailed recently, and returns how many that was. Never
- * throws: a run that did its work does not fail because its report could not be sent. Called while
+ * Emails each admin the problems they were not emailed recently, and returns how many different
+ * problems were sent. An admin whose email fails is tried again on the next run. Never throws: a run that did its work does not fail because its report could not be sent. Called while
  * the run holds the job's lock, so two runs cannot report at once.
  */
 export async function reportJobProblems(run: {
@@ -40,35 +41,38 @@ export async function reportJobProblems(run: {
 				([, day]) => addDays(day, WARNING_REPEAT_DAYS) > run.date
 			)
 		);
-		const isNew = (repeatDays: number) => (problem: string) => {
-			const day = reported[keyOf(problem)];
-			return !day || addDays(day, repeatDays) <= run.date;
-		};
-		const problems = [
-			...new Set([
-				...run.errors.filter(isNew(ERROR_REPEAT_DAYS)),
-				...run.warnings.filter(isNew(WARNING_REPEAT_DAYS))
-			])
-		];
-		if (problems.length === 0) return 0;
-
 		const emails = await adminEmails();
 		if (emails.length === 0) throw new Error('no admin user has an email address');
-		const content = renderJobProblemsEmail({
-			date: run.date,
-			problems,
-			link: `${PUBLIC_FRONTEND_URL}/admin`
-		});
-		const results = await Promise.allSettled(emails.map((to) => sendEmail({ to, ...content })));
-		const failed = results.filter((r) => r.status === 'rejected');
-		for (const { reason } of failed) {
-			console.error(`Could not email an admin about the daily job: ${String(reason)}`);
+		const sent = new Set<string>();
+		for (const email of emails) {
+			const isNew = (repeatDays: number) => (problem: string) => {
+				const day = reported[keyOf(email, problem)];
+				return !day || addDays(day, repeatDays) <= run.date;
+			};
+			const problems = [
+				...new Set([
+					...run.errors.filter(isNew(ERROR_REPEAT_DAYS)),
+					...run.warnings.filter(isNew(WARNING_REPEAT_DAYS))
+				])
+			];
+			if (problems.length === 0) continue;
+			const link = `${PUBLIC_FRONTEND_URL}/admin`;
+			try {
+				await sendEmail({
+					to: email,
+					...renderJobProblemsEmail({ date: run.date, problems, link })
+				});
+			} catch (err) {
+				console.error(`Could not email an admin about the daily job: ${String(err)}`);
+				continue;
+			}
+			for (const problem of problems) {
+				reported[keyOf(email, problem)] = run.date;
+				sent.add(problem);
+			}
 		}
-		// Once any admin knows, the others are not worth repeating it to everyone.
-		if (failed.length === results.length) return 0;
-		for (const problem of problems) reported[keyOf(problem)] = run.date;
-		await alertsRef().set({ reported });
-		return problems.length;
+		if (sent.size > 0) await alertsRef().set({ reported });
+		return sent.size;
 	} catch (err) {
 		console.error(`Could not report the daily job's problems: ${String(err)}`);
 		return 0;

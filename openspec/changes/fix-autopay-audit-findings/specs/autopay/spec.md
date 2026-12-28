@@ -34,9 +34,13 @@ The system SHALL handle a failed autopay charge by trying the next enrolled tena
 - **WHEN** the fourth attempt fails
 - **THEN** the tenant is emailed that autopay has stopped for this payment and they must pay on `/payment`, no more attempts are made for that due date, and autopay stays on for later due dates
 
-#### Scenario: Late fee after a failed charge
-- **WHEN** a late fee is charged on a lease while a tenant's charge for the rent or deposit due before it has failed or given up
-- **THEN** the fee does not start new attempts for that tenant: remaining retries include the fee, a charge that gave up is not tried again, and the next rent or deposit due date charges everything overdue
+#### Scenario: Late fee after a charge
+- **WHEN** a late fee is charged on a lease while rent or a deposit is still owed
+- **THEN** the fee does not count as a new due date for autopay: remaining retries include it, a tenant whose charge gave up or whose amount was already charged is not charged again, and the next rent or deposit due date charges what is then overdue
+
+#### Scenario: Only a late fee owed
+- **WHEN** a late fee is the only thing owed
+- **THEN** autopay charges it, with its own attempts
 
 #### Scenario: Paid by hand meanwhile
 - **WHEN** the balance is cleared between attempts

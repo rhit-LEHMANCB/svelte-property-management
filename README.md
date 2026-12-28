@@ -151,8 +151,8 @@ what has been recorded against it; nothing is written by a scheduled job.
   order when money is due, never more than is owed, and keeps one record per due date and tenant in
   `leases/{id}/autopay_charges/{dueDate}_{uid}` (`claimed`, `pending`, `succeeded`, `failed`,
   `gave-up`). A declined charge moves to the next tenant and is retried on the next 3 daily runs. A
-  late fee added meanwhile joins those retries but does not restart them; the next rent or deposit due
-  date does, and charges everything overdue.
+  late fee added meanwhile joins those retries but does not restart them (it has its own only when
+  nothing else is owed); the next rent or deposit due date does, and charges everything overdue.
   While a charge is `pending` (ACH settling), the lease is not charged late fees. Stripe dashboard
   steps are in [docs/stripe-setup.md](docs/stripe-setup.md#autopay).
 

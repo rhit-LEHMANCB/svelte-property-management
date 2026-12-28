@@ -17,7 +17,11 @@ The system SHALL log each run's errors and warnings, count both in the response,
 
 #### Scenario: Report cannot be sent
 - **WHEN** the email to the admins fails
-- **THEN** the run's outcome is unchanged and the next run reports the problem
+- **THEN** the run's outcome is unchanged and the next run reports the problem to each admin who did not get it
+
+#### Scenario: Whole run fails
+- **WHEN** a run cannot read the leases at all
+- **THEN** the response is 500 and the admins are emailed about it
 
 #### Scenario: Nothing wrong
 - **WHEN** a run has no errors or warnings
