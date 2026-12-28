@@ -1,0 +1,73 @@
+# Lifecycle: record-manual-payments
+
+- Branch: `record-manual-payments`
+- Stage: 2 Propose
+- Review round: 0 of 5
+- QA cycle: 0 of 3
+- Started: 2026-12-28
+
+## Interview summary
+Approved: yes (2026-12-28)
+
+**Goal.** An admin can record a payment received outside the app (check, cash, other) on a lease, so the balance, late fees, reminders and autopay all reflect it, and admins and tenants can see the lease's payment history.
+
+**In scope**
+- "Record payment" on each lease in the property's Leases tab, and on a new per-lease Payments page (linked from the Leases tab) that lists all payments and allows voiding manual ones. Works for upcoming, current and ended leases.
+- Fields: amount, date received (default today), method (check with optional check number; cash; other with a required short description), what it pays for, who paid (optional, a tenant on the lease), private note (optional), email receipt (ticked by default).
+- Payment history on `/payment` for tenants.
+- Card, bank and autopay payments also store who paid and the method from now on, and the history shows them.
+
+**Out of scope.** Refunds or voiding of online payments; editing a manual payment (void and record again); photos of checks; bulk entry, import, export or reports; a shortcut on admin home; backfilling the payer or method on past online payments; changing the "processing" note for pending bank payments, which still does not name the payer.
+
+**Roles.** Only admins record and void. Tenants see the history of leases they are on. Everyone else is refused as on existing admin endpoints.
+
+**Behavior**
+- Split: automatic by default (late fees, deposit, then oldest rent), or rent only, deposit only, or late fees only. The form previews the split before saving.
+- More than is owed is accepted and becomes rent credit; the form states how much. Deposit-only and late-fee-only payments cannot exceed what is owed for that part.
+- The date received decides whether rent was on time. If it shows that a month with a charged, unpaid late fee was paid in time, the form offers to waive that fee, ticked by default, and the waived fee takes none of the payment.
+- If an online payment is processing on the lease, the form warns with the amount and still allows saving.
+- Void needs a reason. The payment stops counting, stays in the history marked void with date and reason, and any late fee waived with it is owed again. A payment can be voided once.
+- No transaction fee on manual payments. Saving twice by accident (double click, retry) records one payment.
+- A lease with any recorded payment, voided ones included, still cannot be deleted.
+
+**Emails.** Receipt to every tenant on the lease (amount, method, date received, what it covered, remaining balance); a void notice with the same opt-out. If an email fails, the payment is still saved and the admin is told.
+
+**Privacy.** Tenants on the lease see date, method, amount, what it covered, who paid, and void status with its reason. They never see the private note, the check number or which admin recorded it. The form says the void reason is visible to tenants.
+
+**Data.** Manual payments are stored on the lease with their split; existing payments are not migrated. Older online payments show as "Online" with no payer. Firestore rules stay deny-all.
+
+**Acceptance examples**
+- Lease owes $1,500.00 rent; admin records a $1,500.00 check: balance is $0.00, history shows it, tenants are emailed.
+- Lease owes a $75.00 late fee and $1,500.00 rent; admin records $1,500.00 cash as rent only: $75.00 is still owed.
+- Rent due on the 1st, 5 grace days, fee charged on the 7th; on the 10th the admin records the full rent received on the 4th with the waive box ticked: nothing is owed.
+- That check bounces and is voided: the rent and the late fee are owed again and the payment shows as void.
+- Two roommates; one pays by card: both see the payment and who made it.
+
+**Rollout.** No new secrets, Stripe settings or migrations.
+
+**Assumptions.** Date received cannot be in the future or more than a year before the lease starts. A tenant who leaves the lease keeps their name on past payments but loses access to the history.
+
+## Gate A
+Approved: no
+Accepted preflight gaps: none
+
+## Design pass
+2026-12-28: https://claude.ai/artifact/Aqf9Nmfe5PYoqQNebJeKSS (private). 14 screen states at desktop and phone width; images in `design/`, decisions in `design-notes.md`.
+
+## Preflight
+(table of checks and results, from stage 2)
+
+## Review rounds
+(none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
+
+## Out-of-scope observations
+(only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
+
+## QA report
+(filled in stage 6; link to the QA evidence branch)
+
+## Verification checklist for the human
+(filled in stage 7)
+
+## Halted
+(only if the run halted: stage, reason, evidence, next step for a human)
