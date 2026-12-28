@@ -1,7 +1,7 @@
 # Lifecycle: record-manual-payments
 
 - Branch: `record-manual-payments`
-- Stage: 2 Propose
+- Stage: 3 Implement
 - Review round: 0 of 5
 - QA cycle: 0 of 3
 - Started: 2026-12-28
@@ -48,8 +48,8 @@ Approved: yes (2026-12-28)
 **Assumptions.** Date received cannot be in the future or more than a year before the lease starts. A tenant who leaves the lease keeps their name on past payments but loses access to the history.
 
 ## Gate A
-Approved: no
-Accepted preflight gaps: none
+Approved: yes (2026-12-28), by the user in chat
+Accepted preflight gaps: the two known end-to-end failures listed under Preflight
 
 ## Design pass
 2026-12-28: https://claude.ai/artifact/Aqf9Nmfe5PYoqQNebJeKSS (private). 14 screen states at desktop and phone width; images in `design/`, decisions in `design-notes.md`.
