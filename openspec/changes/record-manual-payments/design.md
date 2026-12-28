@@ -44,7 +44,7 @@ Pure function `waivableFees(input)`: start with every charged, unwaived fee that
 *Alternative:* computing the preview in the browser. Rejected: it would ship ledger internals to the client and could disagree with the server.
 
 ### 7. Recorded once
-The form creates `paymentId` (a UUID without dashes) when it opens and reuses it on retry. The transaction reads that document first; if it exists the request answers success and sends no email. A new id is made after a 409 or when the form is reopened.
+The form creates `paymentId` (a UUID without dashes) when it opens and reuses it on retry. The transaction reads that document first; if it exists the request answers success and sends no email. A new id is made after a 409 or when the form is reopened. If the form was edited after a save whose answer got lost, the same id arrives with other details: that is refused with 409 and says what was recorded.
 
 ### 8. Void removes the tagged transactions
 In one transaction: read the payment (404 if missing, 409 if void), then for each document it touched, rewrite the array without its transactions and recompute the totals.
@@ -81,6 +81,7 @@ Two templates in `email-templates.ts`. They are sent after the transaction commi
 - [Refactoring the webhook could change how online payments are recorded] → extraction is its own task and commit, with the existing webhook tests unchanged.
 - [An autopay charge or bank payment settles at the same moment a check is recorded] → transactions serialize the writes; the later one becomes credit, and the form warns when it can see it coming.
 - [Autopay invoices crashed mid-attempt across the deploy would be re-created with different metadata under the same idempotency key] → existing handling of `StripeIdempotencyError` starts the attempt over; add a test that covers it.
+- [A fee waived with one payment stays waived when a different payment that month's on-time rent also relied on is voided] → intended: the admin chose the waiver when recording the first payment, and only voiding that one undoes it.
 - [Two old payments with the same timestamp show as one entry] → display only; amounts still add up.
 - [Tenants see each other's names and payments] → the user chose this; the note, check number and admin stay private.
 - [Leases with long histories make `/payment` heavier] → lists stay small at this scale; the page shows 10 at first.

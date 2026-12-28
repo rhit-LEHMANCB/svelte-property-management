@@ -124,10 +124,12 @@ export function buildHistory(
 	}
 
 	const online = [...byInvoice.values(), ...loose.values()].map((group): HistoryPayment => {
-		const lines = group.map(({ label, transaction }) => ({
-			label,
-			cents: toCents(transaction.amount!)
-		}));
+		// Older payments made at the same moment are one entry, so a month can come up twice in it.
+		const byLabel = new Map<string, number>();
+		for (const { label, transaction } of group) {
+			byLabel.set(label, (byLabel.get(label) ?? 0) + toCents(transaction.amount!));
+		}
+		const lines = [...byLabel].map(([label, cents]) => ({ label, cents }));
 		const { date } = group[0].transaction;
 		return {
 			day: dayOf(date) ?? null,

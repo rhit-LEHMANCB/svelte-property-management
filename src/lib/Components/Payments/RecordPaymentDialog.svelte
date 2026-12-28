@@ -90,6 +90,7 @@
 
 	let open = true;
 	let latest = 0;
+	let dated = false;
 	onDestroy(() => (open = false));
 
 	const post = (url: string, data: unknown) =>
@@ -114,10 +115,14 @@
 		if (next) {
 			problem = '';
 			preview = next;
-			if (!receivedDate) {
-				// The first preview tells which day it is for the business.
-				receivedDate = next.dates.max;
-				return;
+			if (!dated) {
+				// The first preview tells which day it is for the business. Only once: a date the admin
+				// cleared stays empty, so it cannot be saved as today by accident.
+				dated = true;
+				if (!receivedDate) {
+					receivedDate = next.dates.max;
+					return;
+				}
 			}
 		} else {
 			problem = 'The split could not be worked out. Check your connection and try again.';

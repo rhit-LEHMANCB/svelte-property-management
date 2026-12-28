@@ -495,6 +495,18 @@ describe('manual-payments: A manual payment is recorded once', () => {
 		expect(emails()).toHaveLength(2);
 	});
 
+	it('a retry with edited fields is refused, and says what was recorded', async () => {
+		setup();
+		await record(check);
+		for (const edit of [{ amount: 1600 }, { note: 'Other' }, { payerUid: 'sam' }]) {
+			const result = await record({ ...check, ...edit });
+			expect(result.status).toBe(409);
+			expect(result.error).toContain('already recorded a payment of $1,500.00');
+		}
+		expect(await ledger()).toMatchObject({ totalCents: 0, creditCents: 0 });
+		expect(emails()).toHaveLength(2);
+	});
+
 	it('two payments alike in everything are both kept', async () => {
 		setup();
 		const half = { ...check, amount: 750 };

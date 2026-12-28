@@ -1,8 +1,8 @@
 # Lifecycle: record-manual-payments
 
 - Branch: `record-manual-payments`
-- Stage: 3 Implement
-- Review round: 0 of 5
+- Stage: 4 Review
+- Review round: 1 of 5
 - QA cycle: 0 of 3
 - Started: 2026-12-28
 
@@ -91,7 +91,7 @@ Differences from the design, on purpose:
 - The contrast helper skips radio buttons and checkboxes: it was measuring their `value`, which is never drawn.
 
 ## Review rounds
-(none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
+- Round 1 (2026-12-28): 0 blockers, 0 majors, 4 minors, 1 nit; all fixed. Same-moment older parts of one month are added up (a duplicate list key would have broken the page); a cleared date is no longer refilled with today; a retry with edited fields is refused instead of silently dropped; test added for a crashed autopay claim resumed across the metadata change; the waiver that outlives another voided payment is written down as intended.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)

@@ -415,6 +415,8 @@ export type RecordResult =
 	| { kind: 'invalid'; errors: ManualPaymentErrors }
 	/** What is owed is no longer what the admin was shown; nothing was saved. */
 	| { kind: 'changed' }
+	/** This form already recorded a payment, with other details. */
+	| { kind: 'already-recorded'; amountCents: number }
 	| { kind: 'recorded'; amountCents: number; emailFailures: string[] };
 
 /**
@@ -434,9 +436,19 @@ export async function recordManualPayment(
 		const lease = (await tx.get(leaseRef)).data() as LeaseDoc | undefined;
 		if (!lease) return { kind: 'missing-lease' as const };
 		const existing = (await tx.get(paymentRef)).data() as ManualPaymentDoc | undefined;
-		if (existing) return { kind: 'repeated' as const, amountCents: existing.amountCents };
-
 		const { input, errors } = parseManualPayment(body, lease, businessToday(now));
+		if (existing) {
+			// The form was edited after a save whose answer got lost: say so, rather than dropping the
+			// edit or recording the money twice.
+			const same =
+				(Object.keys(input) as (keyof ManualPaymentInput)[]).every(
+					(key) => input[key] === existing[key]
+				) && !(body.waiveFees === false && existing.waivedFees.length > 0);
+			const { amountCents } = existing;
+			return same
+				? { kind: 'repeated' as const, amountCents }
+				: { kind: 'already-recorded' as const, amountCents };
+		}
 		if (Object.keys(errors).length > 0) return { kind: 'invalid' as const, errors };
 		const records = await loadLedgerRecords(leaseRef, readerFor(tx));
 		const result = planManualPayment({

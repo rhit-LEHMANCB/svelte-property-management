@@ -99,6 +99,27 @@ describe('payment-history: buildHistory', () => {
 		});
 	});
 
+	it('older parts for one month at the same moment are added up', () => {
+		const date = at('2026-08-01');
+		const entries = history({
+			histories: {
+				'2026': {
+					August: {
+						transactions: [
+							{ date, amount: 500 },
+							{ date, amount: 1000 }
+						]
+					}
+				}
+			}
+		});
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({
+			amountCents: 150000,
+			parts: [{ label: 'Rent for August 2026', cents: 150000 }]
+		});
+	});
+
 	it('two invoices at the same time stay apart', () => {
 		const date = at('2026-11-01');
 		const entries = history({
