@@ -255,16 +255,17 @@ async function claim(
 	});
 }
 
-/** Records how a claimed charge ended, unless the webhook already settled it. */
+/** Records how a claimed charge ended, unless the webhook already settled it; says whether it did. */
 async function finish(
 	ref: DocumentReference,
 	token: string | undefined,
 	update: Omit<Partial<ChargeRecord>, 'failures'> & { failures?: unknown }
 ) {
-	await adminDB.runTransaction(async (tx) => {
+	return adminDB.runTransaction(async (tx) => {
 		const current = (await tx.get(ref)).data() as ChargeRecord | undefined;
-		if (current?.state !== 'claimed' || current.claimToken !== token) return;
+		if (current?.state !== 'claimed' || current.claimToken !== token) return false;
 		tx.set(ref, update, { merge: true });
+		return true;
 	});
 }
 
@@ -294,10 +295,6 @@ export async function failPendingCharge(
 /** A charge not settled by the webhook is checked once it is this many days old, in case its event was lost. */
 const PENDING_CHECK_DAYS = 1;
 
-/** Charges whose run died while making them, and which may have been paid. */
-const crashedCharges = (charges: ChargeRecord[], now: Date) =>
-	charges.filter((c) => c.invoiceId && isStaleCharge(c, now));
-
 /**
  * Finds out from Stripe how charges left by a run that died ended. Paid or processing ones count as
  * on their way from here on, even if their tenant turned autopay off since; unpaid ones are left to
@@ -310,13 +307,15 @@ export async function settleCrashedCharges(
 ): Promise<{ charges: AutopayCharge[]; errors: string[] }> {
 	const settled: AutopayCharge[] = [];
 	const errors: string[] = [];
-	for (const charge of crashedCharges(await loadCharges(leaseRef), now)) {
+	const crashed = (await loadCharges(leaseRef)).filter((c) => isStaleCharge(c, now));
+	// Without a saved invoice the run died before it could pay.
+	for (const charge of crashed.filter((c) => c.invoiceId)) {
 		try {
 			const invoice = await retrieveLeftover(charge.invoiceId!);
 			const outcome = invoice ? outcomeOf(invoice) : 'declined';
 			if (outcome === 'declined') continue;
 			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
-			await finish(ref, charge.claimToken, { state: outcome, error: null });
+			if (!(await finish(ref, charge.claimToken, { state: outcome, error: null }))) continue;
 			settled.push({
 				leaseId: leaseRef.id,
 				uid: charge.uid,
@@ -337,18 +336,26 @@ export async function settleCrashedCharges(
  * Closes unpaid crashed charges that no attempt continued: their tenant turned autopay off, or the
  * due date passed. Otherwise the invoice stays open and the charge looks under way for good.
  */
-async function closeAbandonedCharges(leaseRef: DocumentReference, now: Date) {
-	for (const charge of crashedCharges(await loadCharges(leaseRef), now)) {
-		const outcome = await settleLeftover(charge.invoiceId!);
-		const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
-		// Not added to `failures`: the method was not refused, so there is nothing to email about.
-		await finish(
-			ref,
-			charge.claimToken,
-			outcome === 'start-over'
-				? { state: 'failed', error: 'The payment was not completed' }
-				: { state: outcome, error: null }
-		);
+async function closeAbandonedCharges(leaseRef: DocumentReference, now: Date, warnings: string[]) {
+	const abandoned = (await loadCharges(leaseRef)).filter((c) => isStaleCharge(c, now));
+	for (const charge of abandoned) {
+		try {
+			const outcome = charge.invoiceId ? await settleLeftover(charge.invoiceId) : 'start-over';
+			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
+			const unpaid = charge.attempts >= MAX_ATTEMPTS ? 'gave-up' : 'failed';
+			// Not added to `failures`: the method was not refused, so there is nothing to email about.
+			await finish(
+				ref,
+				charge.claimToken,
+				outcome === 'start-over'
+					? { state: unpaid, error: 'The payment was not completed' }
+					: { state: outcome, error: null }
+			);
+		} catch (err) {
+			warnings.push(
+				`lease ${leaseRef.id}: could not close the unfinished autopay charge ${chargeId(charge.cycleKey, charge.uid)}: ${errorMessage(err)}`
+			);
+		}
 	}
 }
 
@@ -410,14 +417,19 @@ export async function chargeAutopay(
 ): Promise<{ charges: AutopayCharge[]; warnings: string[]; error?: string }> {
 	const charges: AutopayCharge[] = [];
 	const warnings: string[] = [];
+	let error: string | undefined;
 	try {
 		await chargeLease(leaseRef, now, token, mayCharge, charges, warnings);
-		if (mayCharge) await closeAbandonedCharges(leaseRef, now);
 	} catch (err) {
 		// Charges already made in this run stay in the summary next to the error.
-		return { charges, warnings, error: errorMessage(err) };
+		error = errorMessage(err);
 	}
-	return { charges, warnings };
+	try {
+		if (mayCharge) await closeAbandonedCharges(leaseRef, now, warnings);
+	} catch (err) {
+		error ??= errorMessage(err);
+	}
+	return { charges, warnings, error };
 }
 
 async function chargeLease(

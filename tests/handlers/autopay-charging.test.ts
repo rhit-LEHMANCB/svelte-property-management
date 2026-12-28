@@ -751,6 +751,30 @@ describe('autopay: review fixes', () => {
 		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'failed' });
 	});
 
+	it('Scenario: Crashed run, not paid: a draft invoice deleted since does not block the lease', async () => {
+		setup({ graceDays: 0 });
+		enroll('t1');
+		crashedClaim();
+		services.stripe.invoices.retrieve.mockRejectedValue(
+			Object.assign(new Error('No such invoice'), { code: 'resource_missing' })
+		);
+		await runOn('2026-11-02');
+		expect(db.peek('leases/lease-1/late_fees/2026-11')).toMatchObject({ amount: 50 });
+		expect(invoices()).toHaveLength(1);
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'succeeded', attempts: 1 });
+	});
+
+	it('Scenario: Crashed run, not paid: a charge that never got an invoice is closed too, even if another charge errors', async () => {
+		setup({ lateFee: 0 });
+		enroll('t2');
+		crashedClaim();
+		const path = 'leases/lease-1/autopay_charges/2026-11-01_t1';
+		db.seed(path, { ...(db.peek(path) as Record<string, unknown>), invoiceId: null });
+		services.stripe.invoices.pay.mockRejectedValue(new Error('stripe down'));
+		await runOn('2026-11-02');
+		expect(charge('2026-11-01_t1')).toMatchObject({ state: 'failed' });
+	});
+
 	it('Scenario: Paid but not recorded: a bank payment recorded by hand is cleared as the Stripe doc says', async () => {
 		setup();
 		enroll('t1', null, 'us_bank_account');

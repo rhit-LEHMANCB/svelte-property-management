@@ -16,7 +16,7 @@ const ERROR_REPEAT_DAYS = 1;
 const WARNING_REPEAT_DAYS = 7;
 
 /** A problem an admin was not emailed, kept until they are. No email: no admin could be looked up. */
-type Unsent = { email: string | null; problem: string; date: string; repeatDays: number };
+type Unsent = { email: string | null; problem: string; date: string; repeatDays?: number };
 
 /** The stored state of the reports. */
 type Alerts = {
@@ -66,7 +66,6 @@ export async function reportJobProblems(run: {
 			if (emails.length === 0) throw new Error('no admin user has an email address');
 		} catch (err) {
 			console.error(`Could not report the daily job's problems: ${String(err)}`);
-			const known = new Set(kept.filter((u) => u.email === null).map((u) => u.problem));
 			const current = [
 				...new Map([
 					...run.warnings.map((problem) => [problem, WARNING_REPEAT_DAYS] as const),
@@ -74,10 +73,16 @@ export async function reportJobProblems(run: {
 				])
 			];
 			await save([
-				...kept,
-				...current
-					.filter(([problem]) => !known.has(problem))
-					.map(([problem, repeatDays]) => ({ email: null, problem, date: run.date, repeatDays }))
+				// One entry per problem, with the last day it came up.
+				...kept.filter(
+					(u) => u.email !== null || !current.some(([problem]) => problem === u.problem)
+				),
+				...current.map(([problem, repeatDays]) => ({
+					email: null,
+					problem,
+					date: run.date,
+					repeatDays
+				}))
 			]);
 			return 0;
 		}
@@ -99,7 +104,9 @@ export async function reportJobProblems(run: {
 			const earlier = kept
 				.filter((u) => (u.email ?? email) === email && !current.includes(u.problem))
 				// Kept while nobody could be looked up: this admin may have been emailed it shortly before.
-				.filter((u) => u.email !== null || isDue(u.problem, u.repeatDays, u.date))
+				.filter(
+					(u) => u.email !== null || isDue(u.problem, u.repeatDays ?? WARNING_REPEAT_DAYS, u.date)
+				)
 				.filter((u, i, all) => all.findIndex((other) => other.problem === u.problem) === i)
 				.map((u) => ({ ...u, email }));
 			if (current.length + earlier.length === 0) continue;
