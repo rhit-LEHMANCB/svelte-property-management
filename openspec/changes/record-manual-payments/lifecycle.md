@@ -1,9 +1,9 @@
 # Lifecycle: record-manual-payments
 
 - Branch: `record-manual-payments`
-- Stage: 5 Ship to develop
+- Stage: 7 Production PR (waiting for the human merge)
 - Review round: 3 of 5 (passed)
-- QA cycle: 0 of 3
+- QA cycle: 2 of 3 (passed)
 - Started: 2026-12-28
 
 ## Interview summary
@@ -96,15 +96,44 @@ Local checks before shipping (2026-12-28): type check, ESLint and Prettier clean
 - Round 1 (2026-12-28): 0 blockers, 0 majors, 4 minors, 1 nit; all fixed. Same-moment older parts of one month are added up (a duplicate list key would have broken the page); a cleared date is no longer refilled with today; a retry with edited fields is refused instead of silently dropped; test added for a crashed autopay claim resumed across the metadata change; the waiver that outlives another voided payment is written down as intended.
 - Round 2 (2026-12-28): 0 blockers, 2 majors, 4 minors, 1 nit; all fixed. Majors were missing tests: which leases' payments a tenant sees (ended lease, someone else's lease, former tenant), and the "No payments" scenarios on both pages. Minors: the waive choice is stored, so a retry that changes it is refused; edits made during a refused save get a new split; a save that fails after the form was closed shows a toast; both dialogs have an accessible description. Nit: one shared `sumCents`.
 - Round 3 (2026-12-28): 0 blockers, 0 majors, 4 minors, 3 nits. Loop ends. Fixed: a history that cannot be read no longer takes the `/payment` page down; emails go out one at a time; "Waive" on a fee already waived with a payment makes it permanent; the "has changed" notice clears on the next save; tests for the void wording after credit was used and for a failed payer lookup. The finding that no waiver is offered when other money already paid the month late was wrong while no later rent is owed (now a test); once a later month takes the whole payment there is none, which is now written in the spec (rare; "Waive" covers it). Kept: "$0.00 held" stays hidden, as in the approved mockup.
+- QA fixes, one round (2026-12-28): 0 blockers, 0 majors, 1 minor, 1 nit. Nit fixed (the tints are defined once). Minor: other `preset-tonal-*` badges in the app are grey for the same reason; outside this change, proposed as a separate task.
+
+## Shipped to develop
+- PR 203 (the change), merged as `057ec36`; PR 206 (QA fixes), merged as `529e8c4`. `tests`, `build_and_preview` and CodeQL passed on both, and both dev deploys succeeded.
 
 ## Out-of-scope observations
-(only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
+- Theme colour pairs fall back to grey app-wide (`preset-tonal-*`).
+- The 401 and 404 pages are bare, unstyled text.
+- Deleting a property that is already deleted answers 200.
+- Tenants who never set a name all show as "New User", so "Paid by" cannot tell two of them apart.
+- A server crash while saving shows the framework's "Internal Error" instead of the form's own message, as in the app's other forms.
+- With many leases, the history on `/payment` sits far down the page.
+- Seen once: a screenshot taken the moment the "recorded" toast appeared still showed the old history; a later load was right.
 
 ## QA report
-(filled in stage 6; link to the QA evidence branch)
+Evidence: branch `qa-evidence/record-manual-payments`, folder `openspec/changes/record-manual-payments/qa/` (both full reports, cycle 2 screenshots). Screenshots showing street addresses of other dev properties were left out because the repository is public.
+
+**Cycle 1** (`057ec36`): no failing scenario. It found four design deviations, all fixed in PR 206: grey warning boxes, grey "Void" badge, an icon and dashed box on the empty Payments page, and the amount error hidden while the date is also wrong.
+
+**Cycle 2** (`529e8c4`, fresh agent): pass, no failing scenario and no design deviation.
+
+- Passed: recording (split choices, credit, field errors, ended lease, retry, changed balance), voiding, access (tenant, signed out, direct database), history for admins and tenants, private details, lease and property delete rules, all top-level pages, warning colours in light and dark.
+- Partly checked: receipt and void emails (sending reported no failure; nobody read one), history with card, autopay and check together (no such lease on dev), "Failure while saving" (the error was simulated in the browser).
+- Not covered on dev: everything that needs the daily job (late fees, waivers, autopay after a check), completed Stripe payments (payer, method, fee, the "being processed" warning), a failing email, undated older amounts, the second tenant's own view, real phones. Automated tests cover the rules against fake Stripe and Firestore; the look on a real phone and real email delivery are covered by nothing.
+
+The QA specs were run one file at a time. Afterwards they were renamed with number prefixes and `support.ts` got two small edits; they were not rerun in that form. Run them with `--workers=1`.
+
+**Left on dev:** voided test payments cannot be removed by design, so properties named `qa-manual-*` remain: four from cycle 1, one from cycle 2 (three leases).
 
 ## Verification checklist for the human
-(filled in stage 7)
+Highest risk first. 1 to 5 need Stripe test payments, the daily job or an inbox; use emulators or a disposable dev lease, because the daily job charges and emails every dev tenant.
+
+1. **Online payment still recorded.** Pay by test card and by test bank account on a shared lease. Expect the balance to drop once, and the history to show method, payer and fee, with no "Void" button.
+2. **Autopay after a check.** Autopay on, rent due: record a check for everything owed, run the job. Expect no charge.
+3. **Late fee waived.** After the job charged a fee, record the full rent with a date inside the grace period. Expect the waive box ticked and nothing owed. Void it: rent and fee owed again.
+4. **Emails.** Record a check with a number and a note, email ticked, then void it. Expect one email per tenant each time from "Lehman Family LLC", without check number, note or admin name, and a working link.
+5. **Bank payment processing.** Start a test bank payment, then open "Record payment". Expect a yellow warning with the amount, and saving still works.
+6. **Real phone.** Record and void with the keyboard open, light and dark.
 
 ## Halted
 (only if the run halted: stage, reason, evidence, next step for a human)
