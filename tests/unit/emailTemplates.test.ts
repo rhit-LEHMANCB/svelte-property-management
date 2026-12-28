@@ -265,8 +265,13 @@ describe('manual-payments: emails', () => {
 			'We received a payment of $600.00 (Money <order>) for your lease at 12 <b>Elm</b> St. Your balance is now $900.00.'
 		);
 		expect(voided.text).toContain('Reason: <script>x</script>');
+		expect(receipt.html).toContain('&lt;i&gt;Al&lt;/i&gt;');
+		expect(voided.html).toContain('&lt;script&gt;x&lt;/script&gt;');
 		for (const { html, text } of [receipt, voided]) {
-			expect(html).not.toMatch(/<b>Elm|<order>|<i>Al|<script>/);
+			for (const typed of ['<b>Elm', '<order>', '<i>Al', '<script>']) {
+				expect(html.toLowerCase()).not.toContain(typed.toLowerCase());
+			}
+			expect(html).toContain('12 &lt;b&gt;Elm&lt;/b&gt; St');
 			expect(text).toContain('Lehman Family LLC');
 			expect(html).toContain('Lehman Family LLC');
 			expect(text).toContain('View payments: https://example.test/payment');
