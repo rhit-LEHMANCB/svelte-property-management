@@ -28,18 +28,18 @@ export function writePayment(
 		date: StoredDate;
 		/** The transaction fee, recorded once, on the first part. */
 		feeCents?: number;
-		/** Extra fields for the late-fee and deposit parts. */
+		/** Extra fields for every part: which payment it belongs to, who paid and how. */
 		tags?: Record<string, unknown>;
 	}
 ) {
 	const { leaseRef, lease, records, ledger, allocation, date, feeCents, tags = {} } = payment;
 
 	let feePending = feeCents !== undefined;
-	const transaction = (cents: number, extra: Record<string, unknown> = {}) => {
+	const transaction = (cents: number) => {
 		const entry = {
 			date,
 			amount: cents / 100,
-			...extra,
+			...tags,
 			...(feePending && { fee: feeCents! / 100 })
 		};
 		feePending = false;
@@ -53,7 +53,7 @@ export function writePayment(
 			{
 				amount: row.amountCents / 100,
 				paid: (row.paidCents + part.cents) / 100,
-				transactions: FieldValue.arrayUnion(transaction(part.cents, tags))
+				transactions: FieldValue.arrayUnion(transaction(part.cents))
 			},
 			{ merge: true }
 		);
@@ -64,7 +64,7 @@ export function writePayment(
 			depositRef(leaseRef),
 			{
 				paid: (ledger.deposit.paidCents + allocation.depositCents) / 100,
-				transactions: FieldValue.arrayUnion(transaction(allocation.depositCents, tags))
+				transactions: FieldValue.arrayUnion(transaction(allocation.depositCents))
 			},
 			{ merge: true }
 		);

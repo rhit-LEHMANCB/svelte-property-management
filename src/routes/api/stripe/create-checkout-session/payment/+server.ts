@@ -141,6 +141,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 					lateFeeCents: String(parts.lateFeeCents),
 					feeCents: String(feeCents),
 					paymentMethod: method,
+					// Who is paying, for the payment history.
+					uid: userId,
 					...(bankPaymentId && { bankPaymentId })
 				}
 			}

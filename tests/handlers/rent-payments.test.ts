@@ -109,7 +109,8 @@ describe('rent-payments: start a payment (POST /api/stripe/create-checkout-sessi
 			depositCents: '0',
 			lateFeeCents: '0',
 			feeCents: '3000',
-			paymentMethod: 'card'
+			paymentMethod: 'card',
+			uid: 't1'
 		});
 		expect(session.payment_method_types).toEqual(['card']);
 		expect(session.success_url).toBe(`${PUBLIC_FRONTEND_URL}/payment/success`);

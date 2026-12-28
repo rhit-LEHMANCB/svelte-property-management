@@ -1,3 +1,5 @@
+import { formatCents, shortDay } from '../paymentTypes';
+
 export type EmailContent = { subject: string; html: string; text: string };
 
 const escapeHtml = (value: string) =>
@@ -108,8 +110,7 @@ Lehman Family LLC`
 	};
 };
 
-const money = (cents: number) =>
-	(cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const money = formatCents;
 
 /** A late fee the daily billing job charged. */
 export type LateFeeNotice = {
@@ -252,6 +253,81 @@ Pay online: ${failure.link}
 Lehman Family LLC`
 	};
 };
+
+/** A payment an admin recorded by hand, or voided, as its tenants are told about it. */
+type ManualPaymentNotice = {
+	address: string;
+	amountCents: number;
+	method: 'check' | 'cash' | 'other';
+	/** How an "other" payment was made. */
+	methodDescription: string | null;
+	/** The day it was received (YYYY-MM-DD). */
+	receivedDate: string;
+	/** What it covered: `Rent for November 2026`. */
+	parts: { label: string; cents: number }[];
+	/** What the lease owes now. */
+	balanceCents: number;
+	link: string;
+};
+
+const paymentBy = (notice: ManualPaymentNotice) =>
+	notice.method === 'other'
+		? `payment of ${formatCents(notice.amountCents)} (${notice.methodDescription})`
+		: `${notice.method} payment of ${formatCents(notice.amountCents)}`;
+
+const manualPaymentEmail = (
+	heading: string,
+	intro: string,
+	lines: string[],
+	link: string
+): EmailContent => ({
+	subject: heading,
+	html: layout(heading, intro, 'View payments', link, lines),
+	text: `${heading}
+
+${intro}
+
+${lines.map((line) => `- ${line}`).join('\n')}
+
+View payments: ${link}
+
+Lehman Family LLC`
+});
+
+export const renderManualPaymentReceipt = (
+	notice: ManualPaymentNotice & {
+		paidBy: string | null;
+		/** Late fees waived with the payment. */
+		waived: { label: string; cents: number }[];
+	}
+): EmailContent =>
+	manualPaymentEmail(
+		'Payment received',
+		`We received a ${paymentBy(notice)} for your lease at ${notice.address}. Your balance is now ${formatCents(notice.balanceCents)}.`,
+		[
+			`Date received: ${shortDay(notice.receivedDate)}`,
+			...(notice.paidBy ? [`Paid by: ${notice.paidBy}`] : []),
+			...notice.parts.map((part) => `${part.label}: ${formatCents(part.cents)}`),
+			...notice.waived.map(
+				(fee) =>
+					`The ${formatCents(fee.cents)} ${fee.label[0].toLowerCase()}${fee.label.slice(1)} was waived`
+			)
+		],
+		notice.link
+	);
+
+export const renderManualPaymentVoided = (
+	notice: ManualPaymentNotice & { reason: string }
+): EmailContent =>
+	manualPaymentEmail(
+		'Payment voided',
+		`A ${paymentBy(notice)} for your lease at ${notice.address}, received ${shortDay(notice.receivedDate)}, was voided and no longer counts. Your balance is now ${formatCents(notice.balanceCents)}.`,
+		[
+			`Reason: ${notice.reason}`,
+			...notice.parts.map((part) => `It had covered: ${part.label}, ${formatCents(part.cents)}`)
+		],
+		notice.link
+	);
 
 /** A one-time bank payment that did not go through. */
 export type BankPaymentFailure = {

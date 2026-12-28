@@ -138,6 +138,7 @@ async function payInvoice(
 				lateFeeCents: String(parts.lateFeeCents),
 				feeCents: String(a.feeCents),
 				autopay: 'true',
+				paymentMethod: a.enrollment.type === 'card' ? 'card' : 'bank',
 				uid: a.enrollment.uid,
 				cycleKey: a.cycleKey
 			}

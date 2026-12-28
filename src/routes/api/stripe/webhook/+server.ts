@@ -13,6 +13,7 @@ import { chargeId, type ChargeRecord } from '$lib/server/autopay';
 import { declineReason, failPendingCharge } from '$lib/server/autopayCharge';
 import { chargesRef } from '$lib/server/autopayStore';
 import { writePayment } from '$lib/server/recordPayment';
+import type { OnlineMethod } from '$lib/paymentTypes';
 import {
 	bankPaymentRefOf,
 	completeBankSession,
@@ -71,6 +72,41 @@ function readAmounts(invoice: Stripe.Invoice) {
 	return { totalCents: line('Rent'), feeCents: line('Transaction Fee'), rentOnly: true };
 }
 
+/** How an online payment was made, or undefined for invoices from before the method was kept. */
+function methodOf(invoice: Stripe.Invoice): OnlineMethod | undefined {
+	const { autopay, paymentMethod } = invoice.metadata ?? {};
+	if (paymentMethod !== 'card' && paymentMethod !== 'bank') return undefined;
+	return autopay === 'true' ? `autopay-${paymentMethod}` : paymentMethod;
+}
+
+const customerIdOf = (invoice: Stripe.Invoice) =>
+	typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+
+/** The user whose Stripe customer an invoice belongs to. */
+async function userOfCustomer(customerId: string) {
+	const found = await adminDB
+		.collection('users')
+		.where('stripeID', '==', customerId)
+		.limit(1)
+		.get();
+	return found.docs[0]?.id;
+}
+
+/**
+ * Who paid an invoice that does not name them, by its Stripe customer. Not knowing never stops the
+ * payment from being recorded.
+ */
+async function payerByCustomer(invoice: Stripe.Invoice) {
+	const customerId = customerIdOf(invoice);
+	if (!customerId) return undefined;
+	try {
+		return await userOfCustomer(customerId);
+	} catch (err) {
+		console.error(`Could not look up who paid invoice ${invoice.id}`, err);
+		return undefined;
+	}
+}
+
 /**
  * The lease an invoice pays for. Invoices carry `leaseID`; ones created before leases existed carry
  * only `propertyID`, and are recorded against the paying customer's lease at that property that was
@@ -81,17 +117,13 @@ async function leaseIdOf(invoice: Stripe.Invoice): Promise<string | undefined> {
 	if (leaseId) return leaseId;
 
 	const propertyId = invoice.metadata?.propertyID;
-	const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+	const customerId = customerIdOf(invoice);
 	if (!propertyId || !customerId) return undefined;
 
-	const payer = await adminDB
-		.collection('users')
-		.where('stripeID', '==', customerId)
-		.limit(1)
-		.get();
-	if (payer.empty) return undefined;
+	const payer = await userOfCustomer(customerId);
+	if (!payer) return undefined;
 	const day = businessToday(new Date(invoice.created * 1000));
-	const [match] = (await leasesOfTenant(payer.docs[0].id))
+	const [match] = (await leasesOfTenant(payer))
 		.filter(([, lease]) => lease.propertyId === propertyId && leaseStatus(lease, day) === 'current')
 		.sort(([, a], [, b]) => b.startDate.localeCompare(a.startDate));
 	return match?.[0];
@@ -137,9 +169,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			// Enough to find and record a payment by hand when it cannot be recorded here.
 			const unrecorded = (reason: string) =>
 				console.error(
-					`UNRECORDED PAYMENT: ${reason}. invoice=${invoice.id} customer=${
-						typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id
-					} lease=${invoice.metadata?.leaseID ?? '-'} property=${invoice.metadata?.propertyID ?? '-'} totalCents=${totalCents} feeCents=${feeCents ?? '-'}`
+					`UNRECORDED PAYMENT: ${reason}. invoice=${invoice.id} customer=${customerIdOf(invoice)} lease=${invoice.metadata?.leaseID ?? '-'} property=${invoice.metadata?.propertyID ?? '-'} totalCents=${totalCents} feeCents=${feeCents ?? '-'}`
 				);
 
 			// Any failure below responds 500 so that Stripe redelivers the event. Everything is read and
@@ -154,6 +184,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					break;
 				}
 				const leaseRef = adminDB.collection('leases').doc(leaseId);
+				const customerUid = invoice.metadata?.uid ? undefined : await payerByCustomer(invoice);
 				const outcome = await adminDB.runTransaction(async (tx) => {
 					const recordedRef = invoice.id
 						? leaseRef.collection('recorded_invoices').doc(invoice.id)
@@ -183,6 +214,9 @@ export const POST: RequestHandler = async ({ request }) => {
 					const startedAt = bank?.startedAt ?? bank?.createdAt;
 					const paidAt = startedAt ? Timestamp.fromDate(new Date(startedAt)) : eventDate;
 
+					const payerUid = invoice.metadata?.uid || bank?.uid || customerUid;
+					const method = methodOf(invoice);
+
 					// The payment goes to late fees, then the deposit, then the oldest unpaid rent, against
 					// what the lease owed when the invoice was created.
 					const now = paidAt.toDate();
@@ -201,7 +235,11 @@ export const POST: RequestHandler = async ({ request }) => {
 						allocation,
 						date: paidAt,
 						feeCents,
-						tags: { invoiceId: invoice.id ?? null }
+						tags: {
+							invoiceId: invoice.id ?? null,
+							...(payerUid && { payerUid }),
+							...(method && { method })
+						}
 					});
 					if (recordedRef) {
 						tx.set(recordedRef, { recordedAt: eventDate });
