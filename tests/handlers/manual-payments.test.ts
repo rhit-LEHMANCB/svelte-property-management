@@ -10,6 +10,7 @@ import { load as editLoad } from '../../src/routes/(authenticated)/admin/propert
 import { load as paymentsLoad } from '../../src/routes/(authenticated)/admin/properties/[propertyId]/leases/[leaseId]/payments/+page.server';
 import { load as tenantLoad } from '../../src/routes/(authenticated)/payment/+page.server';
 import { loadLeaseLedger } from '../../src/lib/server/balance';
+import { loadTenantLeases } from '../../src/lib/server/leases';
 import type { LeaseDoc } from '../../src/lib/server/leaseDates';
 import type { AdminPayment, PaymentPreview, TenantPayment } from '../../src/lib/paymentTypes';
 import { call } from '../helpers/callHandler';
@@ -498,13 +499,27 @@ describe('manual-payments: A manual payment is recorded once', () => {
 	it('a retry with edited fields is refused, and says what was recorded', async () => {
 		setup();
 		await record(check);
-		for (const edit of [{ amount: 1600 }, { note: 'Other' }, { payerUid: 'sam' }]) {
+		for (const edit of [
+			{ amount: 1600 },
+			{ note: 'Other' },
+			{ payerUid: 'sam' },
+			{ waiveFees: false }
+		]) {
 			const result = await record({ ...check, ...edit });
 			expect(result.status).toBe(409);
 			expect(result.error).toContain('already recorded a payment of $1,500.00');
 		}
 		expect(await ledger()).toMatchObject({ totalCents: 0, creditCents: 0 });
 		expect(emails()).toHaveLength(2);
+	});
+
+	it('a retry that now asks to waive the late fee is refused, not reported as done', async () => {
+		setup();
+		chargeFee();
+		await record({ ...check, waiveFees: false });
+		expect((await record({ ...check, waiveFees: true })).status).toBe(409);
+		expect((await record({ ...check, waiveFees: false })).status).toBe(200);
+		expect(await owed()).toBe(7500);
 	});
 
 	it('two payments alike in everything are both kept', async () => {
@@ -797,10 +812,48 @@ describe('payment-history: pages', () => {
 		}
 	});
 
-	it('shows the history of every lease the tenant is on, and of no other', async () => {
+	it('Scenario: Former tenant: every lease the tenant is on, ended ones included, and no other', async () => {
 		setup();
-		await record(check);
-		expect((await tenantPage('riley', [])).histories).toEqual([]);
+		// Alex: an ended lease of their own, lease-1, and a lease of Riley's they were never on.
+		seedLease('lease-old', {
+			tenantIds: ['alex'],
+			rent: 900,
+			startDate: '2025-01-01',
+			endDate: '2025-12-31'
+		});
+		seedLease('lease-riley', { tenantIds: ['riley'], rent: 700, startDate: '2026-11-01' });
+		const pay = async (leaseId: string, fields: Fields, paymentId: string) => {
+			const shown = (await preview(fields, 'admin-1', leaseId)).json.split;
+			const saved = await send(
+				{ ...fields, paymentId, expected: shown?.token },
+				'admin-1',
+				leaseId
+			);
+			expect(saved.status).toBe(200);
+		};
+		const cash = { method: 'cash', receivedDate: '2026-11-04' };
+		await pay('lease-1', { ...cash, amount: 1500, payerUid: 'alex' }, `${ID}a`);
+		await pay('lease-old', { ...cash, amount: 900, payerUid: 'alex' }, `${ID}b`);
+		await pay('lease-riley', { ...cash, amount: 700, payerUid: 'riley' }, `${ID}c`);
+
+		const seenBy = async (uid: string) => {
+			const userLeases = (await loadTenantLeases(uid)).map((l) => l.lease);
+			const page = await call(tenantLoad, { userID: uid, parent: { userLeases } });
+			const histories = page.data.histories as { leaseId: string; payments: TenantPayment[] }[];
+			return Object.fromEntries(
+				histories.map((h) => [h.leaseId, h.payments.map((p) => [p.amountCents, p.paidBy])])
+			);
+		};
+		expect(await seenBy('alex')).toEqual({
+			'lease-1': [[150000, 'Alex Rivera']],
+			'lease-old': [[90000, 'Alex Rivera']]
+		});
+		expect(await seenBy('riley')).toEqual({ 'lease-riley': [[70000, 'Riley Park']] });
+
+		// Alex moves out of lease-1: Sam still sees who paid.
+		db.seed('leases/lease-1', { ...db.peek('leases/lease-1'), tenantIds: ['sam'] });
+		expect(await seenBy('alex')).toEqual({ 'lease-old': [[90000, 'Alex Rivera']] });
+		expect(await seenBy('sam')).toEqual({ 'lease-1': [[150000, 'Alex Rivera']] });
 	});
 
 	it('Scenario: Wrong property or unknown lease: 404; tenants are refused', async () => {

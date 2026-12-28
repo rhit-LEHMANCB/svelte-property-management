@@ -148,7 +148,8 @@ const MONTH_KEY = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const isCharged = (record: LateFeeRecord | undefined) =>
 	Boolean(record && (record.chargedAt || record.waivedAt || (record.paid ?? 0) > 0));
 
-const sumCents = (transactions: { amount?: number }[] | undefined) =>
+/** The total of stored transactions, in cents. */
+export const sumCents = (transactions: { amount?: number }[] | undefined) =>
 	(transactions ?? []).reduce(
 		(sum, t) =>
 			sum + (typeof t.amount === 'number' && Number.isFinite(t.amount) ? toCents(t.amount) : 0),

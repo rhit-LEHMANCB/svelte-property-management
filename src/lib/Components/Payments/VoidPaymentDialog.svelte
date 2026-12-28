@@ -34,6 +34,12 @@
 	let open = true;
 	onDestroy(() => (open = false));
 
+	/** Shows why it was not voided: in the form, or as a toast if the form was closed meanwhile. */
+	function fail(message: string) {
+		if (open) problem = message;
+		else errorToast(message, toastStore);
+	}
+
 	const check = () => (reason.trim() ? '' : 'Enter a reason.');
 
 	async function submit(event: SubmitEvent) {
@@ -60,15 +66,15 @@
 					);
 				} else successToast('Payment voided.', toastStore);
 				await refresh();
-			} else if (response.status === 400 && result?.errors?.reason) {
+			} else if (open && response.status === 400 && result?.errors?.reason) {
 				reasonProblem = result.errors.reason;
 				await tick();
 				input?.focus();
 			} else {
-				problem = result?.message ?? 'The payment could not be voided. Please try again.';
+				fail(result?.message ?? 'The payment could not be voided. Please try again.');
 			}
 		} catch {
-			problem = 'The payment could not be voided. Check your connection and try again.';
+			fail('The payment could not be voided. Check your connection and try again.');
 		} finally {
 			saving = false;
 		}
@@ -81,11 +87,13 @@
 			<h2 {...attributes} class="h4">Void this payment?</h2>
 		{/snippet}
 	</Dialog.Title>
-	<p>
-		{payment.method} for <strong>{formatCents(payment.amountCents)}</strong>, received
-		{shortDay(payment.day!)}.
-	</p>
-	<Notice tone="warning"><p class="text-sm">{payment.voidable!.effect}</p></Notice>
+	<Dialog.Description class="space-y-4">
+		<p>
+			{payment.method} for <strong>{formatCents(payment.amountCents)}</strong>, received
+			{shortDay(payment.day!)}.
+		</p>
+		<Notice tone="warning"><p class="text-sm">{payment.voidable!.effect}</p></Notice>
+	</Dialog.Description>
 	<Field
 		label="Reason"
 		hint="(tenants see it)"

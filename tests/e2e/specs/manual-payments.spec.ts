@@ -226,7 +226,7 @@ test.describe('manual payments', () => {
 
 		await expect(dialog).toHaveCount(0);
 		await expect(page.getByText('Payment voided.')).toBeVisible();
-		await expect(check).toContainText(/Voided by Ada Admin on[^:]+: Check returned/);
+		await expect(check).toContainText(/Voided\sby Ada Admin on[^:]+: Check returned/);
 		await expect(page.getByRole('button', { name: /^Void/ })).toHaveCount(0);
 		await expect(page.locator('[data-card]').filter({ hasText: 'Balance' })).toContainText(
 			'$1,575.00'
@@ -345,6 +345,62 @@ test.describe('manual payments', () => {
 			)
 		).toBeVisible();
 		await expect(payments(page)).toHaveCount(3);
+	});
+
+	test('a save that fails after the form was closed is still reported', async ({ page }) => {
+		await openPayments(page);
+		const dialog = await enterCheck(page);
+		await expect(dialog).toHaveAccessibleDescription(/12 Maple Court.*Owed now: \$1,575\.00/);
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await page.route(`**/api/lease/${LEASE}/payments`, async (route) => {
+			await held;
+			await route.abort();
+		});
+		await save(page).click();
+		await page.keyboard.press('Escape');
+		await expect(dialog).toHaveCount(0);
+		release();
+		await expect(page.getByText('The payment could not be saved.')).toBeVisible();
+		await expect(payments(page)).toHaveCount(2);
+	});
+
+	test('edits made while a save is refused get their own split', async ({ page }) => {
+		await openPayments(page);
+		const dialog = await enterCheck(page);
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await page.route(`**/api/lease/${LEASE}/payments`, async (route) => {
+			await held;
+			await route.continue();
+		});
+		// The late fee is waived elsewhere, so the server refuses the split that was shown.
+		await leaseRef()
+			.collection('late_fees')
+			.doc('2025-02')
+			.update({ waivedAt: '2025-02-08T12:00:00.000Z', waivedBy: ADMIN.uid });
+		await save(page).click();
+		await dialog.getByLabel('Amount').fill('1000');
+		release();
+		await expect(dialog).toContainText('What this lease owes has changed');
+		await expect(splitOf(page)).toContainText('$500.00');
+		await expect(save(page)).toBeEnabled();
+	});
+
+	test('Scenario: No payments: both pages say so, and the admin can still record one', async ({
+		page
+	}) => {
+		await adminDb().recursiveDelete(leaseRef().collection('payment_history'));
+		await adminDb().recursiveDelete(leaseRef().collection('deposit'));
+		await openPayments(page);
+		await expect(page.getByText('No payments yet')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Record payment' })).toBeEnabled();
+
+		await page.context().clearCookies();
+		await signIn(page, SAM);
+		await page.goto('/payment');
+		await expect(page.getByText('No payments yet.')).toBeVisible();
+		await expect(payments(page)).toHaveCount(0);
 	});
 
 	test('Scenario: tenants see recorded and voided payments, but nothing private', async ({

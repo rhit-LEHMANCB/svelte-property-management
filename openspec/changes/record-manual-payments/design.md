@@ -20,7 +20,7 @@ See proposal.md for motivation and specs/ for behavior. What shapes the approach
 ### 1. Write manual payments into the existing records, plus one document per payment
 The money goes into the same `payment_history`, `late_fees` and `deposit` transactions as an online payment, each tagged with `manualPaymentId`. The details live in `leases/{id}/manual_payments/{paymentId}`:
 
-`amountCents, method (check|cash|other), checkNumber, methodDescription, receivedDate (YYYY-MM-DD), payerUid, note, applyTo (auto|rent|deposit|lateFees), allocation { lateFees[{month,cents}], depositCents, rent[{month,cents}], creditCents }, waivedFees[month], recordedAt, recordedBy, voidedAt, voidedBy, voidReason`
+`amountCents, method (check|cash|other), checkNumber, methodDescription, receivedDate (YYYY-MM-DD), payerUid, note, applyTo (auto|rent|deposit|lateFees), allocation { lateFees[{month,cents}], depositCents, rent[{month,cents}], creditCents }, waiveFees, waivedFees[{month,cents}], recordedAt, recordedBy, voidedAt, voidedBy, voidReason`
 
 *Alternative:* have the ledger read `manual_payments` as a fourth source. Rejected: every ledger reader and its tests would change, and the paid totals stored on late fees and the deposit would no longer be the whole truth.
 

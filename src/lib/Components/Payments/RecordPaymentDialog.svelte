@@ -93,6 +93,12 @@
 	let dated = false;
 	onDestroy(() => (open = false));
 
+	/** Shows why nothing was saved: in the form, or as a toast if the form was closed meanwhile. */
+	function fail(message: string) {
+		if (open) problem = message;
+		else errorToast(message, toastStore);
+	}
+
 	const post = (url: string, data: unknown) =>
 		fetch(url, {
 			method: 'POST',
@@ -146,6 +152,11 @@
 		form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 	}
 
+	/** The answer to a save replaces a preview under way, so one for edits made meanwhile is asked again. */
+	function followEdits() {
+		if (working) void loadPreview();
+	}
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (saving || working) return;
@@ -177,6 +188,8 @@
 					successToast(`Payment of ${formatCents(result.amountCents)} recorded.`, toastStore);
 				}
 				await refresh();
+			} else if (!open && (result?.preview || result?.errors)) {
+				fail('The payment was not saved. Open "Record payment" to try again.');
 			} else if (response.status === 409 && result?.preview) {
 				latest++;
 				preview = result.preview;
@@ -184,15 +197,17 @@
 				paymentId = newId();
 				await tick();
 				form?.querySelector('[data-notice]')?.scrollIntoView({ block: 'nearest' });
+				followEdits();
 			} else if (response.status === 400 && result?.errors) {
 				latest++;
 				preview = { ...preview, errors: result.errors };
 				await focusFirstError();
+				followEdits();
 			} else {
-				problem = result?.message ?? 'The payment could not be saved. Please try again.';
+				fail(result?.message ?? 'The payment could not be saved. Please try again.');
 			}
 		} catch {
-			problem = 'The payment could not be saved. Check your connection and try again.';
+			fail('The payment could not be saved. Check your connection and try again.');
 		} finally {
 			saving = false;
 		}
@@ -212,9 +227,9 @@
 			<h2 {...attributes} class="h4">Record payment</h2>
 		{/snippet}
 	</Dialog.Title>
-	<p class="text-sm opacity-80">
+	<Dialog.Description class="text-sm opacity-80">
 		{address}.{#if preview}&nbsp;Owed now: {formatCents(preview.owedCents)}{/if}
-	</p>
+	</Dialog.Description>
 	{#if changed}
 		<Notice tone="warning" urgent>
 			<p class="text-sm">

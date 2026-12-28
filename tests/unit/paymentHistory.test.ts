@@ -39,6 +39,7 @@ const cash = (extra: Partial<ManualPaymentDoc> = {}): ManualPaymentDoc => ({
 		rent: [{ month: '2026-11', cents: 150000 }],
 		creditCents: 0
 	},
+	waiveFees: true,
 	waivedFees: [],
 	recordedAt: '2026-11-03T18:00:00.000Z',
 	recordedBy: 'admin',

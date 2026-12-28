@@ -24,6 +24,7 @@ import {
 	monthCharge,
 	monthKeyOf,
 	monthPaidByCents,
+	sumCents,
 	toCents,
 	type Allocation,
 	type HistoryYear,
@@ -70,6 +71,8 @@ export type ManualPaymentDoc = {
 		rent: MonthCents[];
 		creditCents: number;
 	};
+	/** Whether the form asked to waive late fees, whatever there was to waive. */
+	waiveFees: boolean;
 	/** Late fees waived with it, with what was unpaid of each. */
 	waivedFees: MonthCents[];
 	recordedAt: string;
@@ -437,13 +440,14 @@ export async function recordManualPayment(
 		if (!lease) return { kind: 'missing-lease' as const };
 		const existing = (await tx.get(paymentRef)).data() as ManualPaymentDoc | undefined;
 		const { input, errors } = parseManualPayment(body, lease, businessToday(now));
+		const waiveFees = body.waiveFees !== false;
 		if (existing) {
 			// The form was edited after a save whose answer got lost: say so, rather than dropping the
 			// edit or recording the money twice.
 			const same =
 				(Object.keys(input) as (keyof ManualPaymentInput)[]).every(
 					(key) => input[key] === existing[key]
-				) && !(body.waiveFees === false && existing.waivedFees.length > 0);
+				) && existing.waiveFees === waiveFees;
 			const { amountCents } = existing;
 			return same
 				? { kind: 'repeated' as const, amountCents }
@@ -456,7 +460,7 @@ export async function recordManualPayment(
 			records,
 			now,
 			...input,
-			waiveFees: body.waiveFees !== false
+			waiveFees
 		});
 		if ('error' in result) {
 			return { kind: 'invalid' as const, errors: { amount: result.error } };
@@ -467,6 +471,7 @@ export async function recordManualPayment(
 		const payment: ManualPaymentDoc = {
 			...input,
 			allocation: plan.described,
+			waiveFees,
 			waivedFees: plan.waived,
 			recordedAt: now.toISOString(),
 			recordedBy: adminId,
@@ -539,9 +544,6 @@ export async function recordManualPayment(
 
 // ---- void ---------------------------------------------------------------------------------------
 
-const sumAmounts = (transactions: { amount?: number }[]) =>
-	transactions.reduce((sum, t) => sum + toCents(Number(t.amount) || 0), 0);
-
 /**
  * A lease's records without one manual payment: its transactions are gone, the totals they were part
  * of are smaller, and late fees it waived are charged again.
@@ -562,7 +564,7 @@ export function withoutPayment(
 				continue;
 			}
 			const transactions = entry.transactions.filter((t) => !isOurs(t));
-			const leftCents = sumAmounts(transactions);
+			const leftCents = sumCents(transactions);
 			// With nothing paid the whole entry goes. A month without transactions but with a
 			// `remainingBalance` reads as an old entry paid down from the full rent, which would invent
 			// money on a prorated month.
@@ -578,7 +580,7 @@ export function withoutPayment(
 	for (const [month, record] of Object.entries(records.lateFees)) {
 		let next: LateFeeRecord | undefined = record;
 		if (next?.transactions?.some(isOurs)) {
-			const removed = sumAmounts(next.transactions.filter(isOurs));
+			const removed = sumCents(next.transactions.filter(isOurs));
 			next = {
 				...next,
 				paid: Math.max(0, toCents(next.paid ?? 0) - removed) / 100,
@@ -596,7 +598,7 @@ export function withoutPayment(
 
 	let deposit = records.deposit;
 	if (deposit?.transactions?.some(isOurs)) {
-		const removed = sumAmounts(deposit.transactions.filter(isOurs));
+		const removed = sumCents(deposit.transactions.filter(isOurs));
 		deposit = {
 			...deposit,
 			paid: Math.max(0, toCents(deposit.paid ?? 0) - removed) / 100,
