@@ -155,6 +155,11 @@ test.describe('app-platform: menus, autocompletes, tabs and pagination keep work
 		await expect
 			.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="menu"]')))
 			.toBe(true);
+		// It starts listening for focus leaving one frame after that. Only a script is fast enough to
+		// move focus in between, and the menu would miss it.
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
 		await page.getByRole('button', { name: 'Add User' }).focus();
 
 		await expect(page.getByRole('menuitem', { name: 'View More', exact: true })).toHaveCount(0);
