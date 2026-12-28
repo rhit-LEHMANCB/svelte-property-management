@@ -55,7 +55,30 @@ Accepted preflight gaps: none
 2026-12-28: https://claude.ai/artifact/Aqf9Nmfe5PYoqQNebJeKSS (private). 14 screen states at desktop and phone width; images in `design/`, decisions in `design-notes.md`.
 
 ## Preflight
-(table of checks and results, from stage 2)
+Run 2026-12-28 on Windows. GitHub backend: `gh`.
+
+| Check | Result |
+| --- | --- |
+| Commit and push | pass; `record-manual-payments` pushed |
+| `gh` login with `repo` and `workflow` | pass |
+| QA credentials (`.env.qa`) | pass; all four set, no trailing spaces, file untracked |
+| Dev site | pass; `/signin` answers 200 |
+| Playwright, `qa` project, browsers | pass |
+| Dev deploy on `develop` | pass; last run 2026-10-22 succeeded |
+| Lint | pass with `npx prettier --check . --end-of-line auto` and `npx eslint .`. Plain `npm run lint` fails on this machine only because Git checks files out with CRLF; CI runs it on Linux |
+| Type check | pass after `npm ci` (the install was out of date) |
+| Unit and handler tests | pass; 799 |
+| End-to-end tests and build | build passes; 192 of 194 end-to-end tests pass. Two fail without any change of ours, see below |
+| `npm run build` on its own | not possible here: this checkout's `.env` is blank. The end-to-end run builds the app with its own settings, and CI builds it too |
+| `npm run check:server` | known Windows path bug (issue 119); CI runs it |
+| New secrets or variables | none needed |
+
+**End-to-end failures already on `develop`:**
+
+- `payment.spec.ts:179` (refuses an amount above the balance): the test expects one month to be owed, but next month is payable from 7 days before the 1st. It also fails in CI on every branch until January 1. PR 200 contains the fix. If PR 200 has not merged when this change opens its PR into `develop`, make the same test fix here.
+- `app-platform.spec.ts:144` (popup menu closes when focus leaves it): failed in the full run and in 3 of 4 reruns on this Windows machine; passes in CI on 2026-12-28. Cause not found. Judge it by CI.
+
+**Overlap:** open PR 200 (`fix/autopay-audit-findings`) edits `autopayCharge.ts`, `email-templates.ts`, `bankPayments.ts` and their tests, which this change also touches. If it merges first, merge `origin/develop` into this branch before the review stage.
 
 ## Review rounds
 (none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
