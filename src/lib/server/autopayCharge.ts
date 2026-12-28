@@ -184,12 +184,23 @@ async function payInvoice(
 	}
 }
 
+/** The invoice a crashed attempt left behind, or undefined if it was a draft deleted since. */
+async function retrieveLeftover(invoiceId: string) {
+	try {
+		return await stripe.invoices.retrieve(invoiceId, { expand: ['payment_intent'] });
+	} catch (err) {
+		if ((err as { code?: string } | undefined)?.code === 'resource_missing') return undefined;
+		throw err;
+	}
+}
+
 /**
  * Settles the invoice a crashed attempt left behind: a paid or processing one is the attempt's
  * outcome; anything else is voided or deleted, and the attempt starts over with fresh keys.
  */
 async function settleLeftover(invoiceId: string) {
-	const invoice = await stripe.invoices.retrieve(invoiceId, { expand: ['payment_intent'] });
+	const invoice = await retrieveLeftover(invoiceId);
+	if (!invoice) return 'start-over' as const;
 	if (invoice.status === 'paid') return 'succeeded' as const;
 	if (invoice.status === 'open') {
 		if (outcomeOf(invoice) === 'pending') return 'pending' as const;
@@ -244,21 +255,19 @@ async function claim(
 	});
 }
 
-/** Records how a claimed charge ended, unless the webhook already settled it. */
+/** Records how a claimed charge ended, unless the webhook already settled it; says whether it did. */
 async function finish(
 	ref: DocumentReference,
 	token: string | undefined,
 	update: Omit<Partial<ChargeRecord>, 'failures'> & { failures?: unknown }
 ) {
-	await adminDB.runTransaction(async (tx) => {
+	return adminDB.runTransaction(async (tx) => {
 		const current = (await tx.get(ref)).data() as ChargeRecord | undefined;
-		if (current?.state !== 'claimed' || current.claimToken !== token) return;
+		if (current?.state !== 'claimed' || current.claimToken !== token) return false;
 		tx.set(ref, update, { merge: true });
+		return true;
 	});
 }
-
-/** How many days a crashed charge holds off late fees while the job finds out how it ended. */
-const CLAIM_HOLD_DAYS = 3;
 
 export const failureUpdate = (attempt: number, day: string, error: string, amountCents: number) => {
 	const failure: ChargeFailure = { attempt, day, error, amountCents };
@@ -287,21 +296,81 @@ export async function failPendingCharge(
 const PENDING_CHECK_DAYS = 1;
 
 /**
+ * Finds out from Stripe how charges left by a run that died ended. Paid or processing ones count as
+ * on their way from here on, even if their tenant turned autopay off since; unpaid ones are left to
+ * their next attempt. Runs before late fees and new charges, which must both know about that money:
+ * when Stripe cannot be asked, `errors` says so and neither may be made on the lease in this run.
+ */
+export async function settleCrashedCharges(
+	leaseRef: DocumentReference,
+	now: Date
+): Promise<{ charges: AutopayCharge[]; errors: string[] }> {
+	const settled: AutopayCharge[] = [];
+	const errors: string[] = [];
+	const crashed = (await loadCharges(leaseRef)).filter((c) => isStaleCharge(c, now));
+	// Without a saved invoice the run died before it could pay.
+	for (const charge of crashed.filter((c) => c.invoiceId)) {
+		try {
+			const invoice = await retrieveLeftover(charge.invoiceId!);
+			const outcome = invoice ? outcomeOf(invoice) : 'declined';
+			if (outcome === 'declined') continue;
+			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
+			if (!(await finish(ref, charge.claimToken, { state: outcome, error: null }))) continue;
+			settled.push({
+				leaseId: leaseRef.id,
+				uid: charge.uid,
+				cycleKey: charge.cycleKey,
+				attempt: charge.attempts,
+				amountCents: charge.amountCents,
+				feeCents: charge.feeCents,
+				outcome
+			});
+		} catch (err) {
+			errors.push(`could not check autopay invoice ${charge.invoiceId}: ${errorMessage(err)}`);
+		}
+	}
+	return { charges: settled, errors };
+}
+
+/**
+ * Closes unpaid crashed charges that no attempt continued: their tenant turned autopay off, or the
+ * due date passed. Otherwise the invoice stays open and the charge looks under way for good.
+ */
+async function closeAbandonedCharges(leaseRef: DocumentReference, now: Date, warnings: string[]) {
+	const abandoned = (await loadCharges(leaseRef)).filter((c) => isStaleCharge(c, now));
+	for (const charge of abandoned) {
+		try {
+			const outcome = charge.invoiceId ? await settleLeftover(charge.invoiceId) : 'start-over';
+			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
+			const unpaid = charge.attempts >= MAX_ATTEMPTS ? 'gave-up' : 'failed';
+			// Not added to `failures`: the method was not refused, so there is nothing to email about.
+			await finish(
+				ref,
+				charge.claimToken,
+				outcome === 'start-over'
+					? { state: unpaid, error: 'The payment was not completed' }
+					: { state: outcome, error: null }
+			);
+		} catch (err) {
+			warnings.push(
+				`lease ${leaseRef.id}: could not close the unfinished autopay charge ${chargeId(charge.cycleKey, charge.uid)}: ${errorMessage(err)}`
+			);
+		}
+	}
+}
+
+/**
  * Settles pending charges whose `invoice.payment_failed` never arrived: a void or unpaid invoice is
  * a failure, so its attempt counts, late fees resume and the charge is retried. A paid invoice is
  * left to the webhook, which records the payment (Stripe redelivers for days), but it is reported:
- * until its event arrives the lease shows the money as owed. A run that died while paying leaves a
- * `claimed` charge, which is checked too: its tenant may have turned autopay off, so no later attempt
- * would settle it. Paid or processing, it then counts as on its way, like any other.
+ * until its event arrives the lease shows the money as owed.
  */
 async function checkPendingCharges(
 	leaseRef: DocumentReference,
 	charges: ChargeRecord[],
-	now: Date,
-	settled: AutopayCharge[],
+	today: string,
 	warnings: string[]
 ) {
-	const today = businessToday(now);
 	const reportUnrecorded = (invoiceId: string) =>
 		warnings.push(
 			`lease ${leaseRef.id}: autopay invoice ${invoiceId} was paid at Stripe but is not recorded; resend its invoice.payment_succeeded event`
@@ -312,28 +381,15 @@ async function checkPendingCharges(
 	for (const charge of old.filter((c) => c.state === 'succeeded' && !c.recordedAt)) {
 		reportUnrecorded(charge.invoiceId!);
 	}
-	for (const charge of old.filter((c) => c.state === 'pending' || isStaleCharge(c, now))) {
+	for (const charge of old.filter((c) => c.state === 'pending')) {
 		try {
 			const invoice = await stripe.invoices.retrieve(charge.invoiceId!, {
 				expand: ['payment_intent']
 			});
-			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
 			const outcome = outcomeOf(invoice);
-			if (charge.state === 'claimed' && outcome !== 'declined') {
-				await finish(ref, charge.claimToken, { state: outcome, error: null });
-				settled.push({
-					leaseId: leaseRef.id,
-					uid: charge.uid,
-					cycleKey: charge.cycleKey,
-					attempt: charge.attempts,
-					amountCents: charge.amountCents,
-					feeCents: charge.feeCents,
-					outcome
-				});
-			}
 			if (outcome === 'succeeded') reportUnrecorded(charge.invoiceId!);
-			// An unpaid crashed charge is continued, or started over, by its next attempt.
-			if (outcome !== 'declined' || charge.state === 'claimed') continue;
+			if (outcome !== 'declined') continue;
+			const ref = chargesRef(leaseRef).doc(chargeId(charge.cycleKey, charge.uid));
 			const failed = await failPendingCharge(ref, charge.invoiceId!, today, declineReason(invoice));
 			if (failed && invoice.status === 'open') await voidQuietly(charge.invoiceId!);
 		} catch (err) {
@@ -350,28 +406,37 @@ const isIdempotencyError = (err: unknown) =>
 /**
  * Charges the enrolled tenants of a lease that has money due. A declined charge moves on to the next
  * tenant in the same run; an unexpected error stops the lease (its claim is left to be continued by
- * a later run) and is returned for the run summary.
+ * a later run) and is returned for the run summary. Without `mayCharge`, only charges already made
+ * are checked.
  */
 export async function chargeAutopay(
 	leaseRef: DocumentReference,
 	now: Date,
-	token: string
+	token: string,
+	mayCharge = true
 ): Promise<{ charges: AutopayCharge[]; warnings: string[]; error?: string }> {
 	const charges: AutopayCharge[] = [];
 	const warnings: string[] = [];
+	let error: string | undefined;
 	try {
-		await chargeLease(leaseRef, now, token, charges, warnings);
+		await chargeLease(leaseRef, now, token, mayCharge, charges, warnings);
 	} catch (err) {
 		// Charges already made in this run stay in the summary next to the error.
-		return { charges, warnings, error: errorMessage(err) };
+		error = errorMessage(err);
 	}
-	return { charges, warnings };
+	try {
+		if (mayCharge) await closeAbandonedCharges(leaseRef, now, warnings);
+	} catch (err) {
+		error ??= errorMessage(err);
+	}
+	return { charges, warnings, error };
 }
 
 async function chargeLease(
 	leaseRef: DocumentReference,
 	now: Date,
 	token: string,
+	mayCharge: boolean,
 	charges: AutopayCharge[],
 	warnings: string[]
 ) {
@@ -382,8 +447,8 @@ async function chargeLease(
 		loadEnrollments(leaseRef),
 		loadCharges(leaseRef)
 	]);
-	await checkPendingCharges(leaseRef, existingCharges, now, charges, warnings);
-	if (enrolled.length === 0) return;
+	await checkPendingCharges(leaseRef, existingCharges, today, warnings);
+	if (enrolled.length === 0 || !mayCharge) return;
 	const tried = new Set<string>();
 
 	for (;;) {
@@ -498,23 +563,16 @@ async function chargeLease(
 }
 
 /**
- * Whether any autopay charge on the lease is, or may be, on its way: pending (ACH settling), paid at
- * Stripe but not recorded yet, or left by a crashed run that may have paid it. The last only counts
- * for a few days: the job settles it, unless it was never paid. Read inside a transaction.
+ * Whether any autopay charge on the lease is on its way: pending (ACH settling), or paid at Stripe
+ * but not recorded yet. Read inside a transaction.
  */
 export async function hasPendingCharge(
 	leaseRef: DocumentReference,
-	read: (query: Query) => Promise<QuerySnapshot>,
-	today: string
+	read: (query: Query) => Promise<QuerySnapshot>
 ) {
-	const snapshot = await read(
-		chargesRef(leaseRef).where('state', 'in', ['pending', 'succeeded', 'claimed'])
-	);
+	const snapshot = await read(chargesRef(leaseRef).where('state', 'in', ['pending', 'succeeded']));
 	return snapshot.docs.some((doc) => {
 		const charge = doc.data() as ChargeRecord;
-		if (charge.state === 'claimed') {
-			return Boolean(charge.invoiceId) && addDays(charge.lastAttemptDay, CLAIM_HOLD_DAYS) > today;
-		}
 		return charge.state === 'pending' || !charge.recordedAt;
 	});
 }

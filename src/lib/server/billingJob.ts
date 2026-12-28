@@ -19,7 +19,12 @@ import {
 	type ChargeRecord,
 	type Enrollment
 } from './autopay';
-import { chargeAutopay, hasPendingCharge, type AutopayCharge } from './autopayCharge';
+import {
+	chargeAutopay,
+	hasPendingCharge,
+	settleCrashedCharges,
+	type AutopayCharge
+} from './autopayCharge';
 import { loadCharges, loadEnrollments } from './autopayStore';
 import {
 	bankInFlightCents,
@@ -105,10 +110,14 @@ const releaseLock = (token: string) => updateOwnLock(token, null);
 const monthLabel = (month: { monthName: string; year: number }) =>
 	`${month.monthName} ${month.year}`;
 
-/** Charges every late month of a lease that has no fee yet, in one transaction. */
+/**
+ * Charges every late month of a lease that has no fee yet, in one transaction. `mayBeSettling`: a
+ * charge left by a crashed run could not be checked, so it may have paid the lease on time.
+ */
 async function chargeLateFees(
 	leaseRef: DocumentReference,
-	now: Date
+	now: Date,
+	mayBeSettling: boolean
 ): Promise<
 	| {
 			lease: LeaseDoc;
@@ -133,7 +142,8 @@ async function chargeLateFees(
 		// fees resume next run.
 		const read = (query: Query) => tx.get(query);
 		const settling =
-			(await hasPendingCharge(leaseRef, read, businessToday(now))) ||
+			mayBeSettling ||
+			(await hasPendingCharge(leaseRef, read)) ||
 			(await hasPendingBankPayment(leaseRef, read));
 		for (const fee of settling ? [] : before.unchargedLateFees) {
 			const record: LateFeeRecord = {
@@ -355,13 +365,17 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 		});
 		for (const doc of leaseDocs) {
 			try {
-				const result = await chargeLateFees(doc.ref, now);
+				const crashed = await settleCrashedCharges(doc.ref, now);
+				summary.autopayCharges.push(...crashed.charges);
+				summary.errors.push(...crashed.errors.map((error) => `lease ${doc.id}: autopay: ${error}`));
+				const unsure = crashed.errors.length > 0;
+				const result = await chargeLateFees(doc.ref, now, unsure);
 				if (!result) continue;
 				summary.leases++;
 				summary.feesCharged.push(...result.charged);
 				let ledger = result.ledger;
 				try {
-					const autopay = await chargeAutopay(doc.ref, now, token);
+					const autopay = await chargeAutopay(doc.ref, now, token, !unsure);
 					summary.autopayCharges.push(...autopay.charges);
 					summary.warnings.push(...autopay.warnings);
 					if (autopay.error) summary.errors.push(`lease ${doc.id}: autopay: ${autopay.error}`);
