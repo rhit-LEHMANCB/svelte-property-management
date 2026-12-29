@@ -10,6 +10,11 @@ const escapeHtml = (value: string) =>
 		.replace(/"/g, '&quot;')
 		.replace(/'/g, '&#39;');
 
+/**
+ * One white card, 480px wide and narrower on a phone. Outlook on Windows ignores `max-width`, so it
+ * gets a fixed-width table around the card, in comments that only it reads. The padding is on the
+ * cell, where every mail app counts it inside the width.
+ */
 const layout = (
 	heading: string,
 	intro: string,
@@ -24,13 +29,18 @@ const layout = (
 		: '';
 	return `<!doctype html>
 <html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+	</head>
 	<body style="margin:0;padding:24px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b;">
 		<table role="presentation" width="100%" cellspacing="0" cellpadding="0">
 			<tr>
 				<td align="center">
-					<table role="presentation" width="480" cellspacing="0" cellpadding="0" style="background:#ffffff;border-radius:8px;padding:32px;">
+					<!--[if mso]><table role="presentation" width="480" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+					<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#ffffff;border-radius:8px;">
 						<tr>
-							<td>
+							<td align="left" style="padding:32px;word-break:break-word;">
 								<h1 style="margin:0 0 16px;font-size:22px;">${escapeHtml(heading)}</h1>
 								<p style="margin:0 0 24px;font-size:16px;line-height:1.5;">${escapeHtml(intro)}</p>
 								${list}<p style="margin:0 0 24px;"><a href="${href}" style="display:inline-block;padding:12px 24px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;">${escapeHtml(buttonLabel)}</a></p>
@@ -40,6 +50,7 @@ const layout = (
 							</td>
 						</tr>
 					</table>
+					<!--[if mso]></td></tr></table><![endif]-->
 				</td>
 			</tr>
 		</table>
