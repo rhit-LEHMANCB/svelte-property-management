@@ -41,6 +41,28 @@ describe('authentication: email templates', () => {
 	});
 });
 
+// How the emails look is tested in a browser (tests/e2e/specs/email-layout.spec.ts). These parts do
+// nothing there, so only this notices when they go missing.
+describe('email layout: parts a desktop browser ignores', () => {
+	const { html } = renderPasswordResetEmail(LINK);
+
+	it('Outlook, which ignores max-width, gets a 480px table around the card', () => {
+		const card = html.indexOf('max-width:480px');
+		const opening = html.indexOf(
+			'<!--[if mso]><table role="presentation" width="480" cellspacing="0" cellpadding="0"><tr><td><![endif]-->'
+		);
+		const closing = html.indexOf('</table>\n\t\t\t\t\t<!--[if mso]></td></tr></table><![endif]-->');
+		expect(opening).toBeGreaterThan(-1);
+		expect(card).toBeGreaterThan(opening);
+		expect(closing).toBeGreaterThan(card);
+	});
+
+	it('phones draw it at their own width, with the padding on the cell', () => {
+		expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
+		expect(html).toMatch(/<td align="left" style="padding:32px;/);
+	});
+});
+
 describe('leases: New tenant accounts from a lease (welcome email)', () => {
 	const lease = { address: '12 Elm St, Terre Haute', startDate: '2026-11-01' };
 
