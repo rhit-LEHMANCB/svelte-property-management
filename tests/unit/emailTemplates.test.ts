@@ -6,7 +6,10 @@ import {
 	renderBankPaymentFailedAdminEmail,
 	renderBankPaymentFailedEmail,
 	renderDueReminderEmail,
+	renderJobProblemsEmail,
 	renderLateFeeEmail,
+	renderManualPaymentReceipt,
+	renderManualPaymentVoided,
 	renderPasswordResetEmail,
 	renderWelcomeEmail
 } from '$lib/server/email-templates';
@@ -35,6 +38,28 @@ describe('authentication: email templates', () => {
 			);
 			expect(html).not.toContain('a"b');
 		}
+	});
+});
+
+// How the emails look is tested in a browser (tests/e2e/specs/email-layout.spec.ts). These parts do
+// nothing there, so only this notices when they go missing.
+describe('email layout: parts a desktop browser ignores', () => {
+	const { html } = renderPasswordResetEmail(LINK);
+
+	it('Outlook, which ignores max-width, gets a 480px table around the card', () => {
+		const card = html.indexOf('max-width:480px');
+		const opening = html.indexOf(
+			'<!--[if mso]><table role="presentation" width="480" cellspacing="0" cellpadding="0"><tr><td><![endif]-->'
+		);
+		const closing = html.indexOf('</table>\n\t\t\t\t\t<!--[if mso]></td></tr></table><![endif]-->');
+		expect(opening).toBeGreaterThan(-1);
+		expect(card).toBeGreaterThan(opening);
+		expect(closing).toBeGreaterThan(card);
+	});
+
+	it('phones draw it at their own width, with the padding on the cell', () => {
+		expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
+		expect(html).toMatch(/<td align="left" style="padding:32px;/);
 	});
 });
 
@@ -196,6 +221,7 @@ describe('autopay: email templates', () => {
 		const gaveUp = renderAutopayGaveUpEmail(failure);
 		expect(gaveUp.subject).toBe('Autopay stopped for this payment');
 		expect(gaveUp.text).toContain('please pay on the payment page');
+		expect(gaveUp.text).toContain('will not try this payment again before your next due date');
 		expect(gaveUp.text).toContain('Autopay stays on for your next due date');
 		expect(gaveUp.html).not.toContain('<b>');
 	});
@@ -239,5 +265,62 @@ describe('pending-bank-payments: failure emails', () => {
 		expect(email.text).toContain('$964.52');
 		expect(email.text).toContain('https://app.test/admin/properties/p/leases/l');
 		expect(email.text).toContain('Lehman Family LLC');
+	});
+});
+
+describe('manual-payments: emails', () => {
+	const notice = {
+		address: '12 <b>Elm</b> St',
+		amountCents: 60000,
+		method: 'other' as const,
+		methodDescription: 'Money <order>',
+		receivedDate: '2026-11-04',
+		parts: [{ label: 'Rent for November 2026', cents: 60000 }],
+		balanceCents: 90000,
+		link: 'https://example.test/payment'
+	};
+
+	it('typed text is escaped in HTML and kept as typed in plain text', () => {
+		const receipt = renderManualPaymentReceipt({ ...notice, paidBy: '<i>Al</i>', waived: [] });
+		const voided = renderManualPaymentVoided({ ...notice, reason: '<script>x</script>' });
+		expect(receipt.text).toContain(
+			'We received a payment of $600.00 (Money <order>) for your lease at 12 <b>Elm</b> St. Your balance is now $900.00.'
+		);
+		expect(voided.text).toContain('Reason: <script>x</script>');
+		expect(receipt.html).toContain('&lt;i&gt;Al&lt;/i&gt;');
+		expect(voided.html).toContain('&lt;script&gt;x&lt;/script&gt;');
+		for (const { html, text } of [receipt, voided]) {
+			for (const typed of ['<b>Elm', '<order>', '<i>Al', '<script>']) {
+				expect(html.toLowerCase()).not.toContain(typed.toLowerCase());
+			}
+			expect(html).toContain('12 &lt;b&gt;Elm&lt;/b&gt; St');
+			expect(text).toContain('Lehman Family LLC');
+			expect(html).toContain('Lehman Family LLC');
+			expect(text).toContain('View payments: https://example.test/payment');
+		}
+	});
+
+	it('leaves out the payer when nobody was named', () => {
+		expect(renderManualPaymentReceipt({ ...notice, paidBy: null, waived: [] }).text).not.toContain(
+			'Paid by'
+		);
+	});
+});
+
+describe('billing-jobs: Problems reach the admins (email)', () => {
+	it('lists every problem in both bodies, with the HTML escaped', () => {
+		const email = renderJobProblemsEmail({
+			date: '2026-11-07',
+			problems: ['lease a: <b>down</b>', 'lease b: no email address'],
+			link: 'https://app.test/admin'
+		});
+		expect(email.subject).toBe('Daily billing job: 2 problems need attention');
+		expect(email.text).toContain('November 7, 2026');
+		expect(email.text).toContain('- lease a: <b>down</b>\n- lease b: no email address');
+		expect(email.html).toContain('<li>lease a: &lt;b&gt;down&lt;/b&gt;</li>');
+		expect(email.text).toContain('Lehman Family LLC');
+		expect(renderJobProblemsEmail({ date: '2026-11-07', problems: ['x'], link: '' }).subject).toBe(
+			'Daily billing job: 1 problem needs attention'
+		);
 	});
 });

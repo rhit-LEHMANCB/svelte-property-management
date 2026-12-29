@@ -1,0 +1,285 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-28T16:00:00Z"
+ },
+ "title": "Record manual payments",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 1280,
+   "h": 640,
+   "title": "Leases: default, desktop"
+  },
+  "leases-default-phone.dc.html": {
+   "x": 1360,
+   "y": 300,
+   "w": 390,
+   "h": 800,
+   "title": "Leases: default, phone"
+  },
+  "leases-recorded-desktop.dc.html": {
+   "x": 1830,
+   "y": 300,
+   "w": 1280,
+   "h": 702,
+   "title": "Leases: recorded, desktop"
+  },
+  "leases-recorded-phone.dc.html": {
+   "x": 3190,
+   "y": 300,
+   "w": 390,
+   "h": 830,
+   "title": "Leases: recorded, phone"
+  },
+  "record-waive-desktop.dc.html": {
+   "x": 0,
+   "y": 1530,
+   "w": 640,
+   "h": 869,
+   "title": "Record: waive, desktop"
+  },
+  "record-waive-phone.dc.html": {
+   "x": 720,
+   "y": 1530,
+   "w": 390,
+   "h": 923,
+   "title": "Record: waive, phone"
+  },
+  "record-credit-desktop.dc.html": {
+   "x": 1190,
+   "y": 1530,
+   "w": 640,
+   "h": 949,
+   "title": "Record: credit, desktop"
+  },
+  "record-credit-phone.dc.html": {
+   "x": 1910,
+   "y": 1530,
+   "w": 390,
+   "h": 1003,
+   "title": "Record: credit, phone"
+  },
+  "record-errors-desktop.dc.html": {
+   "x": 2380,
+   "y": 1530,
+   "w": 640,
+   "h": 764,
+   "title": "Record: errors, desktop"
+  },
+  "record-errors-phone.dc.html": {
+   "x": 3100,
+   "y": 1530,
+   "w": 390,
+   "h": 822,
+   "title": "Record: errors, phone"
+  },
+  "record-changed-desktop.dc.html": {
+   "x": 3570,
+   "y": 1530,
+   "w": 640,
+   "h": 887,
+   "title": "Record: changed, desktop"
+  },
+  "record-changed-phone.dc.html": {
+   "x": 4290,
+   "y": 1530,
+   "w": 390,
+   "h": 961,
+   "title": "Record: changed, phone"
+  },
+  "payments-list-desktop.dc.html": {
+   "x": 0,
+   "y": 2933,
+   "w": 1280,
+   "h": 1135,
+   "title": "Payments: list, desktop"
+  },
+  "payments-list-phone.dc.html": {
+   "x": 1360,
+   "y": 2933,
+   "w": 390,
+   "h": 1231,
+   "title": "Payments: list, phone"
+  },
+  "payments-empty-desktop.dc.html": {
+   "x": 1830,
+   "y": 2933,
+   "w": 1280,
+   "h": 555,
+   "title": "Payments: empty, desktop"
+  },
+  "payments-empty-phone.dc.html": {
+   "x": 3190,
+   "y": 2933,
+   "w": 390,
+   "h": 571,
+   "title": "Payments: empty, phone"
+  },
+  "void-default-desktop.dc.html": {
+   "x": 0,
+   "y": 4564,
+   "w": 640,
+   "h": 434,
+   "title": "Void: default, desktop"
+  },
+  "void-default-phone.dc.html": {
+   "x": 720,
+   "y": 4564,
+   "w": 390,
+   "h": 466,
+   "title": "Void: default, phone"
+  },
+  "void-error-desktop.dc.html": {
+   "x": 1190,
+   "y": 4564,
+   "w": 640,
+   "h": 458,
+   "title": "Void: error, desktop"
+  },
+  "void-error-phone.dc.html": {
+   "x": 1910,
+   "y": 4564,
+   "w": 390,
+   "h": 490,
+   "title": "Void: error, phone"
+  },
+  "tenant-history-desktop.dc.html": {
+   "x": 0,
+   "y": 5454,
+   "w": 1280,
+   "h": 1158,
+   "title": "Tenant: history, desktop"
+  },
+  "tenant-history-phone.dc.html": {
+   "x": 1360,
+   "y": 5454,
+   "w": 390,
+   "h": 1380,
+   "title": "Tenant: history, phone"
+  },
+  "tenant-empty-desktop.dc.html": {
+   "x": 1830,
+   "y": 5454,
+   "w": 1280,
+   "h": 548,
+   "title": "Tenant: empty, desktop"
+  },
+  "tenant-empty-phone.dc.html": {
+   "x": 3190,
+   "y": 5454,
+   "w": 390,
+   "h": 746,
+   "title": "Tenant: empty, phone"
+  },
+  "email-receipt-desktop.dc.html": {
+   "x": 0,
+   "y": 7234,
+   "w": 640,
+   "h": 440,
+   "title": "Email: receipt, desktop"
+  },
+  "email-receipt-phone.dc.html": {
+   "x": 720,
+   "y": 7234,
+   "w": 390,
+   "h": 512,
+   "title": "Email: receipt, phone"
+  },
+  "email-void-desktop.dc.html": {
+   "x": 1190,
+   "y": 7234,
+   "w": 640,
+   "h": 416,
+   "title": "Email: void, desktop"
+  },
+  "email-void-phone.dc.html": {
+   "x": 1910,
+   "y": 7234,
+   "w": 390,
+   "h": 512,
+   "title": "Email: void, phone"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "leases-default-phone.dc.html",
+  "leases-recorded-desktop.dc.html",
+  "leases-recorded-phone.dc.html",
+  "record-waive-desktop.dc.html",
+  "record-waive-phone.dc.html",
+  "record-credit-desktop.dc.html",
+  "record-credit-phone.dc.html",
+  "record-errors-desktop.dc.html",
+  "record-errors-phone.dc.html",
+  "record-changed-desktop.dc.html",
+  "record-changed-phone.dc.html",
+  "payments-list-desktop.dc.html",
+  "payments-list-phone.dc.html",
+  "payments-empty-desktop.dc.html",
+  "payments-empty-phone.dc.html",
+  "void-default-desktop.dc.html",
+  "void-default-phone.dc.html",
+  "void-error-desktop.dc.html",
+  "void-error-phone.dc.html",
+  "tenant-history-desktop.dc.html",
+  "tenant-history-phone.dc.html",
+  "tenant-empty-desktop.dc.html",
+  "tenant-empty-phone.dc.html",
+  "email-receipt-desktop.dc.html",
+  "email-receipt-phone.dc.html",
+  "email-void-desktop.dc.html",
+  "email-void-phone.dc.html"
+ ],
+ "notes": {
+  "r0": {
+   "x": 0,
+   "y": 70,
+   "text": "New buttons on each lease",
+   "kind": "title1",
+   "maxW": 3580
+  },
+  "r1": {
+   "x": 0,
+   "y": 1300,
+   "text": "Record payment dialog",
+   "kind": "title1",
+   "maxW": 4680
+  },
+  "r2": {
+   "x": 0,
+   "y": 2703,
+   "text": "Lease payments page (new)",
+   "kind": "title1",
+   "maxW": 3580
+  },
+  "r3": {
+   "x": 0,
+   "y": 4334,
+   "text": "Void dialog",
+   "kind": "title1",
+   "maxW": 2300
+  },
+  "r4": {
+   "x": 0,
+   "y": 5224,
+   "text": "Tenant payment page",
+   "kind": "title1",
+   "maxW": 3580
+  },
+  "r5": {
+   "x": 0,
+   "y": 7004,
+   "text": "Emails to tenants",
+   "kind": "title1",
+   "maxW": 2300
+  }
+ },
+ "designSystems": []
+}

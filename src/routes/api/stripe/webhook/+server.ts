@@ -4,21 +4,16 @@ import { STRIPE_ENDPOINT_SECRET } from '$env/static/private';
 import { stripe } from '$lib/server/stripe';
 import type { Stripe } from 'stripe';
 import { adminDB } from '$lib/server/admin';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { depositRef, loadLedgerRecords } from '$lib/server/balance';
-import {
-	allocate,
-	computeLedger,
-	monthCharge,
-	monthPaidCents,
-	toCents,
-	type MonthEntry
-} from '$lib/server/billing';
+import { Timestamp } from 'firebase-admin/firestore';
+import { loadLedgerRecords } from '$lib/server/balance';
+import { allocate, computeLedger } from '$lib/server/billing';
 import { businessToday, leaseStatus, type LeaseDoc } from '$lib/server/leaseDates';
 import { leasesOfTenant } from '$lib/server/leases';
 import { chargeId, type ChargeRecord } from '$lib/server/autopay';
 import { declineReason, failPendingCharge } from '$lib/server/autopayCharge';
 import { chargesRef } from '$lib/server/autopayStore';
+import { writePayment } from '$lib/server/recordPayment';
+import type { OnlineMethod } from '$lib/paymentTypes';
 import {
 	bankPaymentRefOf,
 	completeBankSession,
@@ -77,6 +72,41 @@ function readAmounts(invoice: Stripe.Invoice) {
 	return { totalCents: line('Rent'), feeCents: line('Transaction Fee'), rentOnly: true };
 }
 
+/** How an online payment was made, or undefined for invoices from before the method was kept. */
+function methodOf(invoice: Stripe.Invoice): OnlineMethod | undefined {
+	const { autopay, paymentMethod } = invoice.metadata ?? {};
+	if (paymentMethod !== 'card' && paymentMethod !== 'bank') return undefined;
+	return autopay === 'true' ? `autopay-${paymentMethod}` : paymentMethod;
+}
+
+const customerIdOf = (invoice: Stripe.Invoice) =>
+	typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+
+/** The user whose Stripe customer an invoice belongs to. */
+async function userOfCustomer(customerId: string) {
+	const found = await adminDB
+		.collection('users')
+		.where('stripeID', '==', customerId)
+		.limit(1)
+		.get();
+	return found.docs[0]?.id;
+}
+
+/**
+ * Who paid an invoice that does not name them, by its Stripe customer. Not knowing never stops the
+ * payment from being recorded.
+ */
+async function payerByCustomer(invoice: Stripe.Invoice) {
+	const customerId = customerIdOf(invoice);
+	if (!customerId) return undefined;
+	try {
+		return await userOfCustomer(customerId);
+	} catch (err) {
+		console.error(`Could not look up who paid invoice ${invoice.id}`, err);
+		return undefined;
+	}
+}
+
 /**
  * The lease an invoice pays for. Invoices carry `leaseID`; ones created before leases existed carry
  * only `propertyID`, and are recorded against the paying customer's lease at that property that was
@@ -87,17 +117,13 @@ async function leaseIdOf(invoice: Stripe.Invoice): Promise<string | undefined> {
 	if (leaseId) return leaseId;
 
 	const propertyId = invoice.metadata?.propertyID;
-	const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+	const customerId = customerIdOf(invoice);
 	if (!propertyId || !customerId) return undefined;
 
-	const payer = await adminDB
-		.collection('users')
-		.where('stripeID', '==', customerId)
-		.limit(1)
-		.get();
-	if (payer.empty) return undefined;
+	const payer = await userOfCustomer(customerId);
+	if (!payer) return undefined;
 	const day = businessToday(new Date(invoice.created * 1000));
-	const [match] = (await leasesOfTenant(payer.docs[0].id))
+	const [match] = (await leasesOfTenant(payer))
 		.filter(([, lease]) => lease.propertyId === propertyId && leaseStatus(lease, day) === 'current')
 		.sort(([, a], [, b]) => b.startDate.localeCompare(a.startDate));
 	return match?.[0];
@@ -143,9 +169,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			// Enough to find and record a payment by hand when it cannot be recorded here.
 			const unrecorded = (reason: string) =>
 				console.error(
-					`UNRECORDED PAYMENT: ${reason}. invoice=${invoice.id} customer=${
-						typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id
-					} lease=${invoice.metadata?.leaseID ?? '-'} property=${invoice.metadata?.propertyID ?? '-'} totalCents=${totalCents} feeCents=${feeCents ?? '-'}`
+					`UNRECORDED PAYMENT: ${reason}. invoice=${invoice.id} customer=${customerIdOf(invoice)} lease=${invoice.metadata?.leaseID ?? '-'} property=${invoice.metadata?.propertyID ?? '-'} totalCents=${totalCents} feeCents=${feeCents ?? '-'}`
 				);
 
 			// Any failure below responds 500 so that Stripe redelivers the event. Everything is read and
@@ -160,6 +184,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					break;
 				}
 				const leaseRef = adminDB.collection('leases').doc(leaseId);
+				const customerUid = invoice.metadata?.uid ? undefined : await payerByCustomer(invoice);
 				const outcome = await adminDB.runTransaction(async (tx) => {
 					const recordedRef = invoice.id
 						? leaseRef.collection('recorded_invoices').doc(invoice.id)
@@ -189,6 +214,9 @@ export const POST: RequestHandler = async ({ request }) => {
 					const startedAt = bank?.startedAt ?? bank?.createdAt;
 					const paidAt = startedAt ? Timestamp.fromDate(new Date(startedAt)) : eventDate;
 
+					const payerUid = invoice.metadata?.uid || bank?.uid || customerUid;
+					const method = methodOf(invoice);
+
 					// The payment goes to late fees, then the deposit, then the oldest unpaid rent, against
 					// what the lease owed when the invoice was created.
 					const now = paidAt.toDate();
@@ -199,75 +227,20 @@ export const POST: RequestHandler = async ({ request }) => {
 					const ledger = computeLedger({ lease, ...records, now });
 					const allocation = allocate(ledger, lease, totalCents, { rentOnly });
 
-					// The transaction fee is recorded once, on the first transaction of the payment.
-					let feePending = feeCents !== undefined;
-					const transaction = (cents: number, extra: Record<string, unknown> = {}) => {
-						const entry = {
-							date: paidAt,
-							amount: cents / 100,
-							...extra,
-							...(feePending && { fee: feeCents! / 100 })
-						};
-						feePending = false;
-						return entry;
-					};
-
-					for (const part of allocation.lateFees) {
-						const row = ledger.lateFees.find((f) => f.month.key === part.month.key)!;
-						tx.set(
-							leaseRef.collection('late_fees').doc(part.month.key),
-							{
-								amount: row.amountCents / 100,
-								paid: (row.paidCents + part.cents) / 100,
-								transactions: FieldValue.arrayUnion(
-									transaction(part.cents, { invoiceId: invoice.id ?? null })
-								)
-							},
-							{ merge: true }
-						);
-					}
-
-					if (allocation.depositCents > 0) {
-						tx.set(
-							depositRef(leaseRef),
-							{
-								paid: (ledger.deposit.paidCents + allocation.depositCents) / 100,
-								transactions: FieldValue.arrayUnion(
-									transaction(allocation.depositCents, { invoiceId: invoice.id ?? null })
-								)
-							},
-							{ merge: true }
-						);
-					}
-
-					// Rent: one entry per month, grouped by year document. `remainingBalance` is what the
-					// month still owes after this payment; the transactions are the record.
-					const rentCents = toCents(lease.rent);
-					const years = new Map<string, Record<string, unknown>>();
-					for (const part of allocation.rent) {
-						const year = String(part.month.year);
-						const entry = records.histories[year]?.[part.month.monthName] as MonthEntry | undefined;
-						const paidBefore = monthPaidCents(entry, rentCents);
-						const charge = monthCharge(lease, part.month);
-						const added: Record<string, unknown>[] = [];
-						// An entry from before transactions were the record keeps its paid amount as one.
-						const legacy =
-							paidBefore > 0 &&
-							!(entry?.transactions ?? []).some(
-								(t) => typeof t.amount === 'number' && t.amount !== 0
-							);
-						if (legacy) added.push({ amount: paidBefore / 100, legacy: true });
-						added.push(transaction(part.cents));
-						const months = years.get(year) ?? {};
-						months[part.month.monthName] = {
-							remainingBalance: (charge - paidBefore - part.cents) / 100,
-							transactions: FieldValue.arrayUnion(...added)
-						};
-						years.set(year, months);
-					}
-					for (const [year, months] of years) {
-						tx.set(leaseRef.collection('payment_history').doc(year), months, { merge: true });
-					}
+					writePayment(tx, {
+						leaseRef,
+						lease,
+						records,
+						ledger,
+						allocation,
+						date: paidAt,
+						feeCents,
+						tags: {
+							invoiceId: invoice.id ?? null,
+							...(payerUid && { payerUid }),
+							...(method && { method })
+						}
+					});
 					if (recordedRef) {
 						tx.set(recordedRef, { recordedAt: eventDate });
 					}

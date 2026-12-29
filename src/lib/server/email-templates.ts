@@ -1,3 +1,5 @@
+import { formatCents, shortDay } from '../paymentTypes';
+
 export type EmailContent = { subject: string; html: string; text: string };
 
 const escapeHtml = (value: string) =>
@@ -8,6 +10,11 @@ const escapeHtml = (value: string) =>
 		.replace(/"/g, '&quot;')
 		.replace(/'/g, '&#39;');
 
+/**
+ * One white card, 480px wide and narrower on a phone. Outlook on Windows ignores `max-width`, so it
+ * gets a fixed-width table around the card, in comments that only it reads. The padding is on the
+ * cell, where every mail app counts it inside the width.
+ */
 const layout = (
 	heading: string,
 	intro: string,
@@ -22,13 +29,18 @@ const layout = (
 		: '';
 	return `<!doctype html>
 <html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+	</head>
 	<body style="margin:0;padding:24px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b;">
 		<table role="presentation" width="100%" cellspacing="0" cellpadding="0">
 			<tr>
 				<td align="center">
-					<table role="presentation" width="480" cellspacing="0" cellpadding="0" style="background:#ffffff;border-radius:8px;padding:32px;">
+					<!--[if mso]><table role="presentation" width="480" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
+					<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#ffffff;border-radius:8px;">
 						<tr>
-							<td>
+							<td align="left" style="padding:32px;word-break:break-word;">
 								<h1 style="margin:0 0 16px;font-size:22px;">${escapeHtml(heading)}</h1>
 								<p style="margin:0 0 24px;font-size:16px;line-height:1.5;">${escapeHtml(intro)}</p>
 								${list}<p style="margin:0 0 24px;"><a href="${href}" style="display:inline-block;padding:12px 24px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;">${escapeHtml(buttonLabel)}</a></p>
@@ -38,6 +50,7 @@ const layout = (
 							</td>
 						</tr>
 					</table>
+					<!--[if mso]></td></tr></table><![endif]-->
 				</td>
 			</tr>
 		</table>
@@ -108,8 +121,7 @@ Lehman Family LLC`
 	};
 };
 
-const money = (cents: number) =>
-	(cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const money = formatCents;
 
 /** A late fee the daily billing job charged. */
 export type LateFeeNotice = {
@@ -239,7 +251,7 @@ Lehman Family LLC`
 /** Autopay tried the most times it will for a due date and stopped. */
 export const renderAutopayGaveUpEmail = (failure: AutopayFailure): EmailContent => {
 	const subject = 'Autopay stopped for this payment';
-	const intro = `Autopay tried several times and could not charge ${money(failure.amountCents)} to your ${failure.method} for your lease at ${failure.address} (last error: ${failure.reason}). It will not try again for this payment, so please pay on the payment page. Autopay stays on for your next due date.`;
+	const intro = `Autopay tried several times and could not charge ${money(failure.amountCents)} to your ${failure.method} for your lease at ${failure.address} (last error: ${failure.reason}). It will not try this payment again before your next due date, so please pay on the payment page. Autopay stays on for your next due date.`;
 	return {
 		subject,
 		html: layout(subject, intro, 'Make a payment', failure.link),
@@ -252,6 +264,81 @@ Pay online: ${failure.link}
 Lehman Family LLC`
 	};
 };
+
+/** A payment an admin recorded by hand, or voided, as its tenants are told about it. */
+type ManualPaymentNotice = {
+	address: string;
+	amountCents: number;
+	method: 'check' | 'cash' | 'other';
+	/** How an "other" payment was made. */
+	methodDescription: string | null;
+	/** The day it was received (YYYY-MM-DD). */
+	receivedDate: string;
+	/** What it covered: `Rent for November 2026`. */
+	parts: { label: string; cents: number }[];
+	/** What the lease owes now. */
+	balanceCents: number;
+	link: string;
+};
+
+const paymentBy = (notice: ManualPaymentNotice) =>
+	notice.method === 'other'
+		? `payment of ${formatCents(notice.amountCents)} (${notice.methodDescription})`
+		: `${notice.method} payment of ${formatCents(notice.amountCents)}`;
+
+const manualPaymentEmail = (
+	heading: string,
+	intro: string,
+	lines: string[],
+	link: string
+): EmailContent => ({
+	subject: heading,
+	html: layout(heading, intro, 'View payments', link, lines),
+	text: `${heading}
+
+${intro}
+
+${lines.map((line) => `- ${line}`).join('\n')}
+
+View payments: ${link}
+
+Lehman Family LLC`
+});
+
+export const renderManualPaymentReceipt = (
+	notice: ManualPaymentNotice & {
+		paidBy: string | null;
+		/** Late fees waived with the payment. */
+		waived: { label: string; cents: number }[];
+	}
+): EmailContent =>
+	manualPaymentEmail(
+		'Payment received',
+		`We received a ${paymentBy(notice)} for your lease at ${notice.address}. Your balance is now ${formatCents(notice.balanceCents)}.`,
+		[
+			`Date received: ${shortDay(notice.receivedDate)}`,
+			...(notice.paidBy ? [`Paid by: ${notice.paidBy}`] : []),
+			...notice.parts.map((part) => `${part.label}: ${formatCents(part.cents)}`),
+			...notice.waived.map(
+				(fee) =>
+					`The ${formatCents(fee.cents)} ${fee.label[0].toLowerCase()}${fee.label.slice(1)} was waived`
+			)
+		],
+		notice.link
+	);
+
+export const renderManualPaymentVoided = (
+	notice: ManualPaymentNotice & { reason: string }
+): EmailContent =>
+	manualPaymentEmail(
+		'Payment voided',
+		`A ${paymentBy(notice)} for your lease at ${notice.address}, received ${shortDay(notice.receivedDate)}, was voided and no longer counts. Your balance is now ${formatCents(notice.balanceCents)}.`,
+		[
+			`Reason: ${notice.reason}`,
+			...notice.parts.map((part) => `It had covered: ${part.label}, ${formatCents(part.cents)}`)
+		],
+		notice.link
+	);
 
 /** A one-time bank payment that did not go through. */
 export type BankPaymentFailure = {
@@ -293,6 +380,30 @@ export const renderBankPaymentFailedAdminEmail = (
 ${intro}
 
 View the lease: ${failure.link}
+
+Lehman Family LLC`
+	};
+};
+
+/** What the daily billing job could not do, for the admins. */
+export const renderJobProblemsEmail = (report: {
+	date: string;
+	problems: string[];
+	link: string;
+}): EmailContent => {
+	const count = report.problems.length;
+	const subject = `Daily billing job: ${count} ${count === 1 ? 'problem needs' : 'problems need'} attention`;
+	const intro = `The daily billing job on ${longDate(report.date)} reported the following. Failed emails and charges are retried on their own; anything still listed in a later email needs someone to look.`;
+	return {
+		subject,
+		html: layout(subject, intro, 'Open the admin site', report.link, report.problems),
+		text: `${subject}
+
+${intro}
+
+${report.problems.map((problem) => `- ${problem}`).join('\n')}
+
+Open the admin site: ${report.link}
 
 Lehman Family LLC`
 	};

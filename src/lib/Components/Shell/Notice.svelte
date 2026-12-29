@@ -15,16 +15,12 @@
 		children: Snippet;
 	} = $props();
 
-	const preset = {
-		warning: 'preset-tonal-warning',
-		error: 'preset-tonal-error',
-		info: 'preset-tonal-primary'
-	};
+	const tint = { warning: 'tint-warning', error: 'tint-error', info: 'tint-info' };
 </script>
 
 <!-- Errors interrupt (alert); warnings and information wait their turn (status) unless urgent. -->
 <div
-	class="card {preset[tone]} space-y-2 p-4 {className}"
+	class="card {tint[tone]} space-y-2 p-4 {className}"
 	role={tone === 'error' || urgent ? 'alert' : 'status'}
 	data-notice={tone}
 >

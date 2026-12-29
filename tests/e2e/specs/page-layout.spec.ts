@@ -14,6 +14,7 @@ const ADMIN_PAGES = [
 	`/admin/properties/${PROPERTY.id}/edit`,
 	`/admin/properties/${PROPERTY.id}/leases/new`,
 	`/admin/properties/${PROPERTY.id}/leases/${LEASE_ID}`,
+	`/admin/properties/${PROPERTY.id}/leases/${LEASE_ID}/payments`,
 	'/profile'
 ];
 const TENANT_PAGES = [
