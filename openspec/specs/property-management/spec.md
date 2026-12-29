@@ -82,6 +82,10 @@ The system SHALL let an admin delete a property and everything that hangs off it
 - **WHEN** a property is refused or deleted
 - **THEN** the leases and payment history of other properties are untouched
 
+#### Scenario: A lease has only a voided manual payment
+- **WHEN** an admin deletes a property that has a lease whose only payment is a manual one that was voided
+- **THEN** the response is 409 and nothing is removed
+
 ### Requirement: Property directory
 The system SHALL list all properties to admins ordered by title.
 
