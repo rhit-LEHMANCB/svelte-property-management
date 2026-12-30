@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { DocumentData, DocumentReference, Query, Transaction } from 'firebase-admin/firestore';
 import { PUBLIC_FB_STORAGE_BUCKET } from '$env/static/public';
 import { normalizeEmails, type LeaseInput } from '$lib/schemas';
+import { adminLabels } from '$lib/tenantName';
 import { adminAuth, adminDB, adminStorage } from './admin';
 import { sendPasswordResetEmail } from './email';
 import {
@@ -40,7 +41,7 @@ export function propertyAddress(property: DocumentData | undefined) {
 		.join(', ');
 }
 
-async function tenantSummaries(tenantIds: string[]): Promise<TenantSummary[]> {
+export async function tenantSummaries(tenantIds: string[]): Promise<TenantSummary[]> {
 	const docs = await Promise.all(tenantIds.map((id) => adminDB.collection('users').doc(id).get()));
 	return docs
 		.filter((doc) => doc.exists)
@@ -122,8 +123,9 @@ export async function listPropertyLeases(
 				loadEnrollments(doc.ref),
 				loadCharges(doc.ref)
 			]);
+			const labels = adminLabels(summary.tenants);
 			const nameOf = (uid: string) =>
-				summary.tenants.find((t) => t.id === uid)?.name || 'A former tenant';
+				labels[summary.tenants.findIndex((t) => t.id === uid)] ?? 'A former tenant';
 			const status = latestOpenCharge(charges, { owedCents: ledger.totalCents });
 			return {
 				...summary,
@@ -410,7 +412,7 @@ export async function saveLease(options: {
 					id: doc.id,
 					startDate: lease.startDate,
 					endDate: lease.endDate,
-					tenantNames: (await tenantSummaries(lease.tenantIds)).map((t) => t.name || t.email)
+					tenantNames: adminLabels(await tenantSummaries(lease.tenantIds))
 				};
 			})
 		)

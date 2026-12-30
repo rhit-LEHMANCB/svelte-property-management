@@ -120,7 +120,7 @@
 				/>
 				<input
 					id="{uid}-search"
-					class="input ps-10 pe-11"
+					class="input ps-10 pe-11 [&::-webkit-search-cancel-button]:hidden"
 					type="search"
 					placeholder="Search {label}"
 					value={query}

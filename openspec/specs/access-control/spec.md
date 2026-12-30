@@ -88,4 +88,4 @@ The system SHALL show a tenant only the leases they are on, and SHALL NOT expose
 - **THEN** the response is 403 and nothing about that lease is returned
 
 ## Known Gaps
-- `isFirstLogin` is read but never written anywhere, so the redirect never triggers for users created by `/api/user/add`.
+- None at present.

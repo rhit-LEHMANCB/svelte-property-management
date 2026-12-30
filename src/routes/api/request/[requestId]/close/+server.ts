@@ -24,6 +24,6 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		})
 		.catch((err) => {
 			console.log(err.message);
-			throw error(500, err);
+			throw error(500, 'The request could not be closed. Please try again.');
 		});
 };

@@ -28,7 +28,7 @@
 		onUpdated({ form }) {
 			if (form.message === 'Form submitted') {
 				// Display the message using a toast library
-				successToast('Successfully updated user info.', toastStore);
+				successToast('Successfully updated insurance info.', toastStore);
 			}
 		},
 		onError: saveFailed('Your insurance policy could not be saved.', (text) => ($message = text))

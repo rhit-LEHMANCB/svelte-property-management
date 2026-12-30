@@ -7,6 +7,7 @@ import type {
 	PropertyFinances
 } from '$lib/financeTypes';
 import { adminDB } from './admin';
+import { adminLabels } from '$lib/tenantName';
 import { loadLedgerRecords, type LedgerRecords } from './balance';
 import { loadBankPayments, type BankPayment } from './bankPayments';
 import {
@@ -410,12 +411,13 @@ export async function loadFinanceReport(
 		console.error(`finances: lease ${leaseDocs.docs[index].id} skipped`, result.reason);
 		return [];
 	});
-	const names = new Map(
+	const labels = adminLabels(
 		userDocs.docs.map((user) => {
-			const { firstName, lastName } = user.data();
-			return [user.id, `${firstName ?? ''} ${lastName ?? ''}`.trim() || 'No name'];
+			const { firstName, lastName, email } = user.data();
+			return { name: `${firstName ?? ''} ${lastName ?? ''}`, email };
 		})
 	);
+	const names = new Map(userDocs.docs.map((user, i) => [user.id, labels[i]]));
 	return buildFinanceReport({
 		leases,
 		unreadableLeases: settled.length - leases.length,

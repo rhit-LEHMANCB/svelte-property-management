@@ -2,6 +2,7 @@
 	import { IconPlus, IconTrash } from '@tabler/icons-svelte';
 	import type { LeaseBilling } from '$lib/leaseTypes';
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
+	import { serverProblem } from '$lib/forms/serverProblem';
 	import { refresh } from '$lib/Hooks/refresh';
 	import { getToastStore } from '$lib/ui';
 	import LeaseBalance from '$lib/Components/Leases/LeaseBalance.svelte';
@@ -29,7 +30,7 @@
 				await refresh();
 			} else {
 				const body = await response.json().catch(() => undefined);
-				errorToast(body?.message ?? 'Error waiving the late fee.', toastStore);
+				errorToast(serverProblem(body, 'Error waiving the late fee.'), toastStore);
 			}
 		} finally {
 			busy = false;
@@ -69,7 +70,7 @@
 			} else if (response.status === 400 && body?.errors) {
 				errors = body.errors;
 			} else {
-				errorToast(body?.message ?? 'Error saving the settlement.', toastStore);
+				errorToast(serverProblem(body, 'Error saving the settlement.'), toastStore);
 			}
 		} finally {
 			busy = false;

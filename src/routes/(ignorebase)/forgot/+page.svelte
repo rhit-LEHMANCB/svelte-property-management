@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AuthCard from '$lib/Components/Shell/AuthCard.svelte';
+	import PageTitle from '$lib/Components/Shell/PageTitle.svelte';
 	import FormActions from '$lib/Components/Shell/FormActions.svelte';
 	import Notice from '$lib/Components/Shell/Notice.svelte';
 	import Field from '$lib/Components/Forms/Field.svelte';
@@ -10,6 +11,8 @@
 	}: { form?: { requested?: boolean; email?: string; error?: string; field?: 'email' } | null } =
 		$props();
 </script>
+
+<PageTitle title="Forgot password" />
 
 <div class="flex h-full items-center justify-center overflow-y-auto p-4">
 	<AuthCard>

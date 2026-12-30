@@ -508,7 +508,9 @@ describe('pending-bank-payments: failures', () => {
 		expect(tenant.text).toContain('Lehman Family LLC');
 		const admin = sent.find((m) => m.to === 'admin-1@example.com')!;
 		expect(admin.subject).toBe('Bank payment failed: 1 Main St, Terre Haute');
-		expect(admin.text).toContain('Tom Tenant');
+		// Both tenants of the lease are called Tom Tenant; only the admins learn which one by email.
+		expect(admin.text).toContain('Tom Tenant (t1@example.com)');
+		expect(tenant.text).not.toContain('@example.com');
 		expect(admin.text).toContain('/admin/properties/prop-1/leases/lease-1');
 
 		// Redelivered: nothing changes and nobody is emailed again.

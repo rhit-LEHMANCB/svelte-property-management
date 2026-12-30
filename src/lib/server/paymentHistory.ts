@@ -1,4 +1,5 @@
 import type { AdminPayment, PaymentPart, TenantPayment } from '$lib/paymentTypes';
+import { adminLabels } from '$lib/tenantName';
 import { adminDB } from './admin';
 import { loadLedgerRecords, type LedgerRecords } from './balance';
 import {
@@ -247,17 +248,20 @@ async function loadHistory(leaseId: string, lease: LeaseDoc) {
 }
 
 /** Looks up the current names of everyone these payments mention. */
-async function loadNames(uids: (string | null | undefined)[]): Promise<NameOf> {
+async function loadNames(
+	uids: (string | null | undefined)[],
+	{ forAdmin }: { forAdmin: boolean }
+): Promise<NameOf> {
 	const unique = [...new Set(uids.filter((uid): uid is string => Boolean(uid)))];
 	const users = await Promise.all(unique.map((uid) => adminDB.collection('users').doc(uid).get()));
-	const names = new Map(
-		users
-			.filter((user) => user.exists)
-			.map((user) => {
-				const { firstName, lastName } = user.data()!;
-				return [user.id, `${firstName ?? ''} ${lastName ?? ''}`.trim() || 'No name'];
-			})
-	);
+	const people = users
+		.filter((user) => user.exists)
+		.map((user) => {
+			const { firstName, lastName, email } = user.data()!;
+			return { id: user.id, name: `${firstName ?? ''} ${lastName ?? ''}`.trim(), email };
+		});
+	const shown = forAdmin ? adminLabels(people) : people.map(({ name }) => name || 'No name');
+	const names = new Map(people.map(({ id }, i) => [id, shown[i]]));
 	return (uid) => names.get(uid);
 }
 
@@ -267,7 +271,10 @@ export async function tenantPaymentHistory(leaseId: string): Promise<TenantPayme
 		LeaseDoc | undefined;
 	if (!lease) return [];
 	const { entries } = await loadHistory(leaseId, lease);
-	const nameOf = await loadNames(entries.map((entry) => entry.payerUid));
+	const nameOf = await loadNames(
+		entries.map((entry) => entry.payerUid),
+		{ forAdmin: false }
+	);
 	return entries.map((entry) => toTenantPayment(entry, nameOf));
 }
 
@@ -279,11 +286,16 @@ export async function adminPaymentHistory(
 ): Promise<AdminPayment[]> {
 	const { records, entries } = await loadHistory(leaseId, lease);
 	const nameOf = await loadNames(
-		entries.flatMap(({ payerUid, manual }) => [
-			payerUid,
-			manual?.payment.recordedBy,
-			manual?.payment.voidedBy
-		])
+		[
+			// All tenants of the lease, so a payer who shares a name with one who never paid gets the email.
+			...lease.tenantIds,
+			...entries.flatMap(({ payerUid, manual }) => [
+				payerUid,
+				manual?.payment.recordedBy,
+				manual?.payment.voidedBy
+			])
+		],
+		{ forAdmin: true }
 	);
 	return entries.map((entry) =>
 		toAdminPayment(entry, nameOf, (id, payment) => voidEffect(records, lease, id, payment, now))

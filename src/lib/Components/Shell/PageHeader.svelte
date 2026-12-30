@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Breadcrumbs, { type Crumb } from './Breadcrumbs.svelte';
+	import PageTitle from './PageTitle.svelte';
 
 	let {
 		title,
@@ -15,6 +16,8 @@
 		children?: Snippet;
 	} = $props();
 </script>
+
+<PageTitle {title} />
 
 <!-- The page's one h1, with optional breadcrumbs above it, a subtitle under it and controls beside it. -->
 <div class="space-y-1" data-page-header>
