@@ -27,6 +27,10 @@ The system SHALL let a user filter a list by typing in a labeled search field, m
 - **WHEN** the admin clears the field
 - **THEN** all rows are listed again
 
+#### Scenario: One clear button
+- **WHEN** the search field has text
+- **THEN** only the app's own "Clear search" button is shown in it
+
 ### Requirement: Sort lists in the browser
 The system SHALL let a user sort a table by a column header, toggling ascending and descending, with the sorted column and direction exposed to assistive technology, and sorting names without regard to capitalization.
 

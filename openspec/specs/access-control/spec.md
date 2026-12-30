@@ -55,8 +55,12 @@ The system SHALL show admins Home, Maintenance, Properties, Users, Finances and 
 The system SHALL redirect users flagged `isFirstLogin` to `/profile` before showing other pages.
 
 #### Scenario: Flagged user
-- **WHEN** a user with `isFirstLogin` loads any authenticated page
+- **WHEN** a user with `isFirstLogin` loads any authenticated page other than `/profile`
 - **THEN** they are redirected 303 to `/profile`
+
+#### Scenario: Flagged user opens the profile
+- **WHEN** a user with `isFirstLogin` loads `/profile`
+- **THEN** the page opens and asks for their name and phone number
 
 ### Requirement: Admin route enforcement
 The system SHALL deny non-admins access to `/admin/*` pages, including `/admin` itself, on the server and not only in the admin API.
