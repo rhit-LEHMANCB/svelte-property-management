@@ -124,7 +124,9 @@ test.describe('maintenance-requests', () => {
 			await close(1);
 			await expect(page.getByText('This request is already closed.')).toBeVisible();
 			// The list is refreshed, so the request is gone from the open ones.
-			await expect(page.getByRole('button', { name: `Close request ${tag} item-1` })).toHaveCount(0);
+			await expect(page.getByRole('button', { name: `Close request ${tag} item-1` })).toHaveCount(
+				0
+			);
 
 			await fetch(`${FAKE_STRIPE_URL}/__emails/fail-next`, { method: 'POST' });
 			await close(2);
