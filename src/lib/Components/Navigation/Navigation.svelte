@@ -23,6 +23,8 @@
 		icon: typeof IconHome;
 		/** Whether this entry is the current page; entries without it are never marked current. */
 		current?: (path: string) => boolean;
+		/** Another website: opens in a new tab, so the app stays open. */
+		external?: boolean;
 	};
 
 	const adminEntries: Entry[] = [
@@ -85,7 +87,12 @@
 			icon: IconClipboardList,
 			current: (p) => p.startsWith('/insurance')
 		},
-		{ label: 'About Us', href: '/', icon: IconInfoCircle }
+		{
+			label: 'About Us',
+			href: 'https://lehmanfamilyllc.com',
+			icon: IconInfoCircle,
+			external: true
+		}
 	];
 
 	const entries = $derived(isAdmin ? adminEntries : tenantEntries);
@@ -99,12 +106,18 @@
 					{@const isCurrent = entry.current?.(page.url.pathname) ?? false}
 					<Navigation.TriggerAnchor
 						href={entry.href}
+						target={entry.external ? '_blank' : undefined}
+						rel={entry.external ? 'noopener' : undefined}
 						aria-current={isCurrent ? 'page' : undefined}
 						class={isCurrent ? 'preset-filled-primary-500' : 'hover:preset-tonal'}
 						onclick={(event: MouseEvent) => onNavigate?.(event)}
 					>
 						<entry.icon class="size-5" aria-hidden="true" />
-						<Navigation.TriggerText>{entry.label}</Navigation.TriggerText>
+						<Navigation.TriggerText>
+							{entry.label}{#if entry.external}<span class="sr-only"
+									>&nbsp;(opens in a new tab)</span
+								>{/if}
+						</Navigation.TriggerText>
 					</Navigation.TriggerAnchor>
 				{/each}
 			</Navigation.Menu>
