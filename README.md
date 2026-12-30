@@ -185,8 +185,8 @@ in `_jobs/daily`). Each run appends a summary to `_jobs/daily/runs/{YYYY-MM-DD}`
 the emails sent, and any errors and warnings. Check that document if fees or emails seem missing.
 
 Errors and warnings are also logged and emailed to every admin user: an error at most once a day, an
-unchanged warning once a week (`_jobs/daily-alerts` remembers what was sent). Nothing is emailed when
-the job does not run, or stops partway through; Cloud Scheduler's own logs show that.
+unchanged warning once a week (`_jobs/daily-alerts` remembers what was sent). The job cannot
+report that it did not run or stopped partway through, so a Google Cloud alert does (setup step 3).
 
 The route accepts `Authorization: Bearer <JOBS_SECRET>` or a signed-in admin, and answers 401 to
 everyone else. To run it by hand, sign in as an admin and run
@@ -209,6 +209,21 @@ gcloud scheduler jobs create http daily-billing \
   --attempt-deadline=600s --max-retry-attempts=3
 gcloud scheduler jobs run daily-billing --project=<project-id> --location=us-central1   # try it once
 ```
+
+3. Set up the alert that emails someone when no scheduled run has succeeded for a day, because the job
+   is paused, fails on every attempt or never finishes. Sign in with `gcloud auth login` first:
+
+```bash
+gcloud services enable logging.googleapis.com monitoring.googleapis.com --project=<project-id>
+npm run billing-alert -- --project=<project-id> --email=<address>
+```
+
+The email comes at about 7:05 in winter and 8:05 in summer (Indianapolis time) and repeats daily until
+a scheduled run succeeds. The alert only sees runs from after it was set up, so **expect one email
+within about 10 minutes of the first setup**: it proves that delivery works, and the next scheduled
+run clears it. Only runs started by Cloud Scheduler count, including `gcloud scheduler jobs run`; a run
+an admin starts from the site does not. Run the command again to change the address. It creates a
+log-based metric, an email channel and an alert policy (`scripts/billing-alert/`).
 
 Migration `0003-lease-billing-terms` gave leases created before this their terms: no deposit, a 5%
 late fee, 5 grace days, and late fees only for months due from the day it ran.
