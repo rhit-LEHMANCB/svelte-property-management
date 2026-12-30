@@ -1,9 +1,9 @@
 # Lifecycle: add-tenant-emergency-contacts
 
 - Branch: `feat/tenant-emergency-info`
-- Stage: 6 QA on the dev site
+- Stage: 7 Production PR, waiting for Gate B
 - Review round: 2 of 5
-- QA cycle: 1 of 3
+- QA cycle: 2 of 3
 - Started: 2026-12-29
 
 ## Interview summary
@@ -61,6 +61,7 @@ Revised at the user's request before approval: the contacts no longer sit in pan
 - Deliberate difference from the mockup: the "saved" toast sits at the bottom centre, where the app shows every toast, not at the bottom right.
 - Changed after QA cycle 1: a save that gets no answer or an unexpected error now shows the "could not be saved" message (it was only in the console); a leading country code 1 is dropped from phone numbers instead of cutting off the last digit; an empty phone field no longer shows "(" when it gets focus.
 - Kept after QA cycle 1: digits after the tenth are dropped as they are typed, so a phone extension cannot be stored. The field shows exactly what is saved.
+- Kept after QA cycle 2: typing an extra digit into the middle of a full number pushes the last digit out, as in the profile phone field. A request that is never answered shows the message only when the browser or the hosting gives up on it; there is no timer of our own. The "Save fails" scenario was reworded to say "the request fails" instead of "gets no answer".
 
 ## Preflight
 2026-12-29, on the code before this change. GitHub backend: `gh`.
@@ -91,10 +92,29 @@ Local setup: this worktree's ignored `.env` is a copy of the main checkout's (de
 - The phone field in Contact info on `/profile` still cuts off the last digit of a number pasted with a leading +1.
 
 ## QA report
-(filled in stage 6; link to the QA evidence branch)
+Evidence: branch `qa-evidence/add-tenant-emergency-contacts`, folder `openspec/changes/add-tenant-emergency-contacts/qa/screenshots/` (cycle 1, and `cycle-2/`). Full dashboard and payment page screenshots were left out because they show a dev property's street address and the repository is public.
+
+**Cycle 1** (`534b858`): no failing scenario. It noticed that a dropped connection or unexpected server error showed nothing, that a leading +1 cut off the last digit, and that an empty phone field showed "(" when focused. All three were fixed in PR 214.
+
+**Cycle 2** (`7b602a7`, fresh agent): pass, no failing scenario.
+
+- Passed: saving, changing and removing contacts, every validation rule, country codes, failed saves (offline, aborted, 500, 502; simulated in the browser), admin and signed-out refusals, the admin tab, both users-list markers for current, ended, upcoming and no lease, all top-level pages for both roles.
+- Passed in cycle 1 only, because the QA tenant now has a contact that cannot be removed: the "Missing" dashboard card, the empty form, "Never blocking".
+- Partly checked: co-tenant privacy (a tenant received no other person's records, but no second tenant could sign in).
+- Not tested on dev: saving contact info while contacts exist, the dashboard of a tenant without a lease, that a save causes no Stripe call or email. Automated tests cover the rules against fakes.
+- Design: matches the mockup except the two deliberate differences above.
+
+**Left on dev:** the QA tenant keeps one contact, `qa-contact`. All leases, properties and users that QA created were deleted.
 
 ## Verification checklist for the human
-(filled in stage 7)
+Highest risk first. Use the dev site or emulators.
+
+1. **Co-tenant privacy.** Two tenants on one lease: A saves contacts, then B opens `/`, `/profile`, `/payment` and `/maintenance`. Expect nothing of A's contacts.
+2. **Contact info keeps the contacts.** A tenant with a phone number and two contacts changes Contact info, saves and reloads. Expect both contacts unchanged.
+3. **Real phone.** On iOS and Android, autofill or paste a +1 number, correct a middle digit, save. Expect the number you meant.
+4. **Poor connection.** Save on a very weak signal and wait. Expect a success or error message in the end, with the text kept.
+5. **New tenant.** Open `/` before saving a contact, with and without a lease. Expect "Missing", a link to the form, and nothing blocked.
+6. **Admin links.** On a phone, open Users, a tenant, Emergency Info, and tap the phone and email. Expect the dialer and mail app with the right values.
 
 ## Halted
 (only if the run halted: stage, reason, evidence, next step for a human)

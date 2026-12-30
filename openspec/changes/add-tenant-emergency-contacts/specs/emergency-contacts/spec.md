@@ -48,7 +48,7 @@ The system SHALL refuse an invalid submission without writing anything, and SHAL
 - **THEN** it is ignored and the first contact is saved
 
 #### Scenario: Save fails
-- **WHEN** the data store rejects the write, or the save gets no answer or an unexpected error
+- **WHEN** the data store rejects the write, the request fails, or the server answers with an unexpected error
 - **THEN** the card shows an error and keeps what the tenant typed
 
 ### Requirement: At least one contact stays on file
