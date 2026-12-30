@@ -85,15 +85,21 @@ The system SHALL let a user set a new password at `/reset` using the Firebase `o
 #### Scenario: Wrong mode
 - **WHEN** `mode` is not `resetPassword`
 - **THEN** the response is 400 with "Invalid action" and the reset form is not shown
+- **AND** the page says the link does not work and links to `/forgot`
 
 #### Scenario: Missing code
 - **WHEN** `mode=resetPassword` but there is no `oobCode`
 - **THEN** the response is 400 with "Invalid action" and the reset form is not shown
+- **AND** the page says the link does not work and links to `/forgot`
 
 #### Scenario: Continue after a reset
 - **WHEN** the user presses Continue in the success modal
 - **THEN** the browser goes to `/signin` without a "Leave site?" prompt, whatever `continueUrl` the link carried
 - **AND** `/signin` shows "Your password was changed. Please sign in."
+
+#### Scenario: Used or expired link
+- **WHEN** the user submits a new password and the code was already used or has expired
+- **THEN** the password is not changed and the page says so, with a link to `/forgot`
 
 ### Requirement: Password policy
 The system SHALL require passwords of 8 to 32 characters with at least one lowercase letter, one uppercase letter and one digit or special character, entered twice identically.
@@ -189,6 +195,10 @@ The system SHALL reject an ID token that is not a valid Firebase token as a clie
 
 #### Scenario: Malformed ID token
 - **WHEN** `POST /api/signin` receives an ID token that Firebase cannot verify
+- **THEN** it responds 401 "Invalid ID token" and sets no cookie
+
+#### Scenario: Missing ID token
+- **WHEN** `POST /api/signin` receives no `idToken`, an empty one, or one that is not text
 - **THEN** it responds 401 "Invalid ID token" and sets no cookie
 
 ## Known Gaps

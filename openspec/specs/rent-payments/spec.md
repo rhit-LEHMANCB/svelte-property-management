@@ -54,7 +54,7 @@ The system SHALL create a Stripe Checkout session for a tenant-specified amount 
 
 #### Scenario: Return pages
 - **WHEN** a session is created
-- **THEN** its success URL is `/payment/success` (marked as a bank payment for the bank method) and its cancel URL is `/payment`
+- **THEN** its success URL is `/payment/success` (marked as a bank payment for the bank method) and its cancel URL is the loading page `/back-to-payment.html`
 
 ### Requirement: Client-side amount limits
 The system SHALL reject amounts that are not greater than 0, exceed the amount that can be paid now (the displayed balance minus payments already on their way), or are not multiples of 0.01, and SHALL require a payment method to be chosen.
@@ -72,7 +72,7 @@ The system SHALL send a tenant to the Stripe billing portal via `GET /api/stripe
 
 #### Scenario: Portal
 - **WHEN** the user has a `stripeID`
-- **THEN** a portal session is created with return URL `/payment` and its URL returned
+- **THEN** a portal session is created with the loading page `/back-to-payment.html` as its return URL and its URL returned
 
 #### Scenario: No Stripe customer
 - **WHEN** the user has no `stripeID`
@@ -230,6 +230,14 @@ The system SHALL store with every online payment it records the tenant who paid 
 #### Scenario: Two identical payments
 - **WHEN** two different invoices with the same amount and the same time are recorded on a lease
 - **THEN** both are kept as separate payments
+
+### Requirement: Loading page on the way back from Stripe
+The system SHALL send a tenant who leaves a Stripe page with its Back link to a static page that needs no app server, so they see that the payment page is loading even when the server has to start first.
+
+#### Scenario: Server is slow to answer
+- **WHEN** a tenant follows Stripe's Back link and `/payment` has not answered yet
+- **THEN** the page shows "Loading your payments…" and a link to `/payment`
+- **AND** `/payment` replaces it as soon as it answers, without a click
 
 ## Known Gaps
 - Auto-pay is referenced in copy but has no implementation here.
