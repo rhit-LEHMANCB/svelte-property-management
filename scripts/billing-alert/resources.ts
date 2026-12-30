@@ -80,15 +80,19 @@ export function alertPolicy(projectId: string, channelName: string) {
 			subject: `Lehman Family LLC: the daily billing job has not succeeded (${projectId})`,
 			content: [
 				`The daily billing job in **${projectId}** has not finished successfully in the last day.`,
-				'Until it does, autopay does not charge, reminders are not sent and late fees are not added.',
+				'Until it does, some or all autopay charges, reminders and late fees may be missing.',
 				'',
-				'It may be paused, have failed on every attempt, or have stopped before the end.',
+				'The job may be paused or deleted, have failed on every attempt, or have stopped before the end.',
+				'Fixing it needs access to this Google Cloud project.',
 				'',
-				`1. See the job and its last result: https://console.cloud.google.com/cloudscheduler?project=${projectId}`,
-				'2. If it is paused, resume it. If it failed, read its logs and any "billing job" email the site sent.',
-				'3. Once fixed, choose **Force run** on that page. A run started from the site does not clear this alert.',
+				`1. Open the job: https://console.cloud.google.com/cloudscheduler?project=${projectId}`,
+				'2. If **daily-billing** is not listed, create it again (README, "Daily billing job", step 2). If it is paused, resume it.',
+				'3. If it failed, choose **View logs** in its menu, and look for an email titled "Daily billing job: … attention", which lists the errors.',
+				'4. Once fixed, choose **Force run** in the same menu. A run started from the site does not clear this alert.',
 				'',
-				'Running it again is safe: nothing is charged or sent twice. This email repeats daily until a run succeeds.'
+				'Running it again is safe: nothing is charged or sent twice.',
+				'',
+				'This email repeats daily until a run succeeds. Google closes the incident for two hours each morning while the next run is due, so a closed incident does not mean the problem is solved.'
 			].join('\n')
 		}
 	};

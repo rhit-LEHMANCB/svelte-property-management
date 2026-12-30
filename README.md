@@ -219,14 +219,16 @@ gcloud services enable logging.googleapis.com monitoring.googleapis.com --projec
 npm run billing-alert -- --project=<project-id> --email=<address>
 ```
 
-The email comes at about 7:05 in winter and 8:05 in summer (Indianapolis time) and repeats daily until
-a scheduled run succeeds. The alert only sees runs from after it was set up, so **expect one email
-within about 10 minutes of the first setup**: it proves that delivery works, and the next scheduled
-run clears it. (Set up between 10:00 and 12:00 UTC, while the day's run is due, it comes just after
-12:00.) After a forced run later in the day, a miss the next morning is emailed 24 hours after that
-forced run instead. Only runs started by Cloud Scheduler count, including `gcloud scheduler jobs run`; a run
-an admin starts from the site does not. Run the command again to change the address. It creates a
-log-based metric, an email channel and an alert policy (`scripts/billing-alert/`).
+The email comes at about 7:05 in winter and 8:05 in summer (Indianapolis time) and repeats daily
+until a scheduled run succeeds. The incident also closes from 10:00 to 12:00 UTC each day, while a
+run is due, so a closed incident does not mean the problem is solved. The alert only sees runs from
+after it was set up, so **expect one email within about 10 minutes of the first setup**: it proves
+that delivery works, and the next scheduled run clears it. (Set up between 10:00 and 12:00 UTC,
+while the day's run is due, it comes just after 12:00.) After a forced run later in the day, a miss
+the next morning is emailed 24 hours after that forced run instead. Only runs started by Cloud
+Scheduler count, including `gcloud scheduler jobs run`; a run an admin starts from the site does
+not. Run the command again to change the address. It creates a log-based metric, an email channel
+and an alert policy (`scripts/billing-alert/`).
 
 Migration `0003-lease-billing-terms` gave leases created before this their terms: no deposit, a 5%
 late fee, 5 grace days, and late fees only for months due from the day it ran.
