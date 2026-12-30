@@ -35,7 +35,8 @@
 			}
 		},
 		// No answer from the server, or an unexpected one. By default this only reaches the console.
-		onError: () => {
+		onError: ({ result }) => {
+			console.error('Saving emergency contacts failed', result.error);
 			$message = 'Your emergency contacts could not be saved. Please try again.';
 		}
 	});

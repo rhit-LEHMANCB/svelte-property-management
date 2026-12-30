@@ -2,7 +2,7 @@
 
 - Branch: `feat/tenant-emergency-info`
 - Stage: 6 QA on the dev site
-- Review round: 1 of 5
+- Review round: 2 of 5
 - QA cycle: 1 of 3
 - Started: 2026-12-29
 
@@ -83,6 +83,7 @@ Local setup: this worktree's ignored `.env` is a copy of the main checkout's (de
 
 ## Review rounds
 - Round 1 (2026-12-29): 0 blockers, 0 majors, 1 minor, 1 nit. Both fixed: only the phone field ignores mask punctuation when deciding whether the second contact is blank; emails are limited to 320 characters. No further round needed.
+- Round 2 (2026-12-29, the fixes after QA cycle 1): 0 blockers, 0 majors, 1 minor, 2 nits. All fixed: the cause of a failed save is still written to the browser console; the spec covers unanswered saves and country codes; the QA suite's state file is ignored by git.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
