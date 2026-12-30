@@ -201,6 +201,25 @@ describe('authentication: route protection (hooks.server handle)', () => {
 		return { locals, resolved, redirect: undefined };
 	};
 
+	it.each([
+		['a page', new Response('ok'), 'private, no-cache'],
+		['a missing page', new Response('gone', { status: 404 }), 'private, no-cache'],
+		[
+			'a response with its own rule',
+			new Response('pdf', { headers: { 'cache-control': 'private, no-store' } }),
+			'private, no-store'
+		]
+	])('Scenario: Shared cache: %s is never kept for other visitors', async (_name, answer, rule) => {
+		services.auth.verifySessionCookie.mockResolvedValue({ uid: 'tenant-7' });
+
+		const response = await handle({
+			event: { url: new URL('http://localhost/x'), cookies: { get: () => 'c' }, locals: {} },
+			resolve: async () => answer
+		} as never);
+
+		expect(response.headers.get('cache-control')).toBe(rule);
+	});
+
 	it('Scenario: a valid session sets locals.userID to the verified uid', async () => {
 		services.auth.verifySessionCookie.mockResolvedValue({ uid: 'tenant-7' });
 

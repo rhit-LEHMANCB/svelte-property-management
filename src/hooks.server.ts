@@ -15,7 +15,13 @@ export const handle = (async ({ event, resolve }) => {
 		}
 	}
 
-	return resolve(event);
+	const response = await resolve(event);
+	// Firebase Hosting keeps a 404 without this header in its shared cache for 10 minutes and serves it
+	// to anyone who asks for the same address, with the details of the user it was made for.
+	if (!response.headers.has('cache-control')) {
+		response.headers.set('cache-control', 'private, no-cache');
+	}
+	return response;
 }) satisfies Handle;
 
 const PUBLIC_PAGES = new Set(['/signin', '/forgot', '/reset']);
