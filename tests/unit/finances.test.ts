@@ -48,7 +48,8 @@ function entry(
 		id: extra.id ?? 'l1',
 		lease: lease(extra.lease),
 		records: { histories, lateFees: {}, deposit: undefined, ...extra.records },
-		invoices: extra.invoices ?? {}
+		invoices: extra.invoices ?? {},
+		bankPayments: extra.bankPayments ?? []
 	};
 }
 
@@ -281,6 +282,78 @@ describe('Gross, net and unknown fees', () => {
 			})
 		]);
 		expect(r.total).toMatchObject({ unknownFees: 0, knownFees: 1, stripeFeesCents: 500 });
+	});
+
+	describe('Scenario: Bank payment from before invoice ids were kept', () => {
+		// Dated when the tenant paid, a moment after Stripe's invoice, and with no invoice id.
+		const paidAt = '2026-10-17T06:07:39.737Z';
+		const old = (invoice: object, bankPayments: FinanceLease['bankPayments']) =>
+			entry({
+				rent: [{ month: '2026-10', amount: 800, date: new Date(paidAt), fee: 5 }],
+				invoices: { in_1: { recordedAt: new Date('2026-10-17T06:07:38Z'), ...invoice } },
+				bankPayments
+			});
+		const createdAt = '2026-10-17T06:07:21.148Z';
+
+		it('has the fee of its invoice, and nothing says it is not available', () => {
+			const r = report([
+				old({ stripeFeeCents: 500 }, [{ invoiceId: 'in_1', startedAt: paidAt, createdAt }])
+			]);
+			expect(r.total).toMatchObject({
+				grossCents: 80500,
+				stripeFeesCents: 500,
+				netCents: 80000,
+				knownFees: 1,
+				unknownFees: 0,
+				unavailableFees: 0
+			});
+		});
+
+		it('is counted once while its fee is not known', () => {
+			const r = report([old({}, [{ invoiceId: 'in_1', startedAt: paidAt, createdAt }])]);
+			expect(r.total).toMatchObject({ unknownFees: 1, unavailableFees: 0 });
+		});
+
+		it('is found by when it was created if it was recorded before its start was known', () => {
+			const r = report([
+				old({ stripeFeeCents: 500 }, [
+					{ invoiceId: 'in_1', startedAt: '2026-10-17T06:07:50Z', createdAt: paidAt }
+				])
+			]);
+			expect(r.total).toMatchObject({ knownFees: 1, unknownFees: 0, unavailableFees: 0 });
+		});
+
+		it('is not matched to an invoice by a time that is not its own', () => {
+			const r = report([
+				old({ stripeFeeCents: 500 }, [{ invoiceId: 'in_1', startedAt: createdAt, createdAt }])
+			]);
+			expect(r.total).toMatchObject({ knownFees: 1, unknownFees: 1, unavailableFees: 1 });
+		});
+	});
+
+	it('gives each older bank payment the fee of its own invoice', () => {
+		// Each settled in the month after it was paid, so only its own record leads to its month.
+		const paid = { in_1: '2026-08-31T15:00:00.500Z', in_2: '2026-10-31T15:00:00.500Z' };
+		const r = report([
+			entry({
+				rent: [
+					{ month: '2026-08', amount: 500, date: new Date(paid.in_1) },
+					{ month: '2026-10', amount: 600, date: new Date(paid.in_2) }
+				],
+				invoices: {
+					in_1: { recordedAt: at('2026-09-03'), stripeFeeCents: 400 },
+					in_2: { recordedAt: at('2026-11-03'), stripeFeeCents: 480 }
+				},
+				bankPayments: [
+					{ invoiceId: 'in_2', startedAt: paid.in_2, createdAt: paid.in_2 },
+					{ invoiceId: 'in_1', startedAt: paid.in_1, createdAt: paid.in_1 }
+				]
+			})
+		]);
+		expect(
+			['2026-08', '2026-09', '2026-10', '2026-11'].map((m) => month(r, m).stripeFeesCents)
+		).toEqual([400, 0, 480, 0]);
+		expect(r.total).toMatchObject({ knownFees: 2, unknownFees: 0 });
 	});
 
 	it('puts a fee in the month of its payment, not of its invoice', () => {

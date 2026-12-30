@@ -30,7 +30,8 @@ const paid = (invoice: object = {}): FinanceLease => ({
 		lateFees: {},
 		deposit: undefined
 	},
-	invoices: { in_1: { recordedAt: date, ...invoice } }
+	invoices: { in_1: { recordedAt: date, ...invoice } },
+	bankPayments: []
 });
 
 function show(input: Partial<FinanceInput> = {}) {

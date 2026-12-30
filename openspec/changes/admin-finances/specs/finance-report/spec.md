@@ -106,6 +106,10 @@ The system SHALL say how many online payments in the range have no known Stripe 
 - **WHEN** Stripe does not have the invoice of a payment in the range, or none was recorded for it
 - **THEN** a notice says its fee is not available, and nothing says it is still to come
 
+#### Scenario: Bank payment from before invoice ids were kept
+- **WHEN** a bank payment was recorded without its invoice's id, and the fee of its invoice is known
+- **THEN** the fee is counted once and nothing says it is missing or not available
+
 #### Scenario: All known
 - **WHEN** every online payment in the range has a known fee
 - **THEN** no such notice is shown

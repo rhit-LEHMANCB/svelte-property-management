@@ -7,7 +7,7 @@ See proposal.md for motivation and specs/ for behavior. What shapes the approach
 - Everything owed comes from `computeLedger` (`src/lib/server/billing.ts`), fed by `loadLedgerRecords`. `adminAttention` already reads every lease this way and tolerates one that fails.
 - Money lives in transactions on `payment_history/{year}`, `late_fees/{month}` and `deposit/ledger`, each with `date`, `amount`, and (on the first part of an online payment) the tenant's `fee`. Voiding a manual payment removes its transactions. Pending payments are not there until they settle.
 - The webhook writes `leases/{id}/recorded_invoices/{invoiceId}` with only `recordedAt` (the invoice's creation time), for every online payment since that guard was added.
-- Older rent transactions have no `invoiceId`; their `date` equals the invoice's creation time.
+- Older rent transactions have no `invoiceId`; their `date` equals the invoice's creation time, except bank payments, which are dated when the tenant paid.
 - Stripe requests pin API version 2023-10-16, where an invoice has `charge`.
 
 ## Goals / Non-Goals
@@ -33,7 +33,7 @@ A settlement that no longer matches the deposit paid (its payment was voided) is
 
 *Alternative:* on the transaction. Rejected: transactions are array elements, so adding a field means rewriting money records.
 
-A fee's month is that of the transaction with the same `invoiceId`; failing that, a transaction whose date equals `recordedAt`; failing that, `recordedAt` itself. An online payment matching no recorded invoice is counted as unknown.
+A fee's month is that of the transaction with the same `invoiceId`; failing that, a transaction whose date equals when the bank payment of that invoice was started or created (`bank_payments`), or `recordedAt`; failing that, `recordedAt` itself. An online payment matching no recorded invoice is counted as unknown.
 
 ### 4. Looking up a fee
 `src/lib/server/stripeFees.ts`: `lookUpStripeFee(invoiceId)` retrieves the invoice with `expand: ['charge.balance_transaction']` and returns the balance transaction's `fee`, 0 when the paid invoice has no charge, "pending" when the charge has no balance transaction yet, or "unavailable" for `resource_missing`. Everything else throws.

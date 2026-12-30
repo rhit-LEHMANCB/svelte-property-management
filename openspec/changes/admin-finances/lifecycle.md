@@ -2,9 +2,10 @@
 
 - Branch: `feat/admin-finances`
 - Stage: 7 Production PR
-- Review round: 3 of 5 (exit: no blockers or majors)
+- Review round: 4 of 5 (exit: no blockers or majors)
 - QA cycle: 2 of 3, passed
 - QA fixes: #223, merged 2026-12-30 as `0ccfa2b`, all checks green
+- Found by the user on dev after QA: older bank payments called "not available" although their fees were known, fixed in #225
 - PR into `develop`: #222, merged 2026-12-30 as `437b2e9`, all checks green
 - Started: 2026-12-30
 
@@ -103,6 +104,7 @@ Checked 2026-12-30. GitHub backend: `gh`.
 - Round 1 (2026-12-30): 0 blockers, 1 major, 6 minors, 1 nit. All 8 addressed. Major: no test for a bank payment that settles the next month; added. Partly rejected: the job's fee warning keeps its count, because the design asks for one, so a changed count can email admins again within the week; Stripe's own wording was removed from it and is only logged.
 - Round 2 (2026-12-30): 0 blockers, 0 majors, 6 minors, 2 nits. All 8 fixed. This also settles the round 1 rejection: the warning keeps its count, and a different count no longer emails admins again. Specs updated with the fixes: fees that will never be known are worded separately, an unusable lease is named in the snapshot error, and fee lookups stop after 20 seconds.
 - Round 3 (2026-12-30), the fixes from QA cycle 1 only: 0 blockers, 0 majors, 1 minor, 1 nit. Both fixed.
+- Round 4 (2026-12-30), the fix for older bank payments (#225): 0 blockers, 0 majors, 1 minor, 2 nits. All 3 fixed. Minor: no test had two bank payments on one lease; added.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
@@ -142,7 +144,7 @@ Evidence: branch `qa-evidence/admin-finances` (not for merging).
 Left on dev, because the app does not delete properties with payments: `qa-fin-1798612631334-card`, `qa-fin-1798612631334-vac` and `qa-fin-1798615845389-pay`, each with a lease and test accounts. They add $1,030.00 to December's gross and $2.00 owed.
 
 ## Verification checklist for the human
-- [ ] **1. The daily job on dev** (high). After the scheduled run (about 6:00 Indianapolis time), open `/admin/finances` on dev. Expect "History starts in December 2026", fewer than 30 payments waiting for a fee, and no new error or warning email. The 4 "not available" ones stay.
+- [ ] **1. The daily job on dev** (high). The 2026-12-30 run saved the December MRR and looked up all 30 missing fees. Open `/admin/finances` on dev. Expect "History starts in December 2026", no notice about Stripe fees (it wrongly said 4 were not available until #225), and no new error or warning email.
 - [ ] **2. Fees against Stripe** (high). In the Stripe test dashboard, compare the fee of one card, one bank and one autopay payment with the page. Expect the same cents.
 - [ ] **3. The production Stripe key** (high). If it is a restricted key, give it read access to Invoices, Charges and Balance transactions. After the first daily run in production, expect known fees to appear and no "could not read what Stripe charged" email.
 - [ ] **4. Tenant privacy** (medium). As a tenant whose card payment has a known fee, open `/payment`. Expect only the transaction fee the tenant paid, never Stripe's.
