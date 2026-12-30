@@ -1,9 +1,9 @@
 # Lifecycle: add-tenant-emergency-contacts
 
 - Branch: `feat/tenant-emergency-info`
-- Stage: 5 Ship to develop
+- Stage: 6 QA on the dev site
 - Review round: 1 of 5
-- QA cycle: 0 of 3
+- QA cycle: 1 of 3
 - Started: 2026-12-29
 
 ## Interview summary
@@ -58,6 +58,9 @@ Revised at the user's request before approval: the contacts no longer sit in pan
 ## Implementation notes
 - Deliberate difference from the mockup: the dashboard's "Missing" badge uses the same style as the "Missing" badge on the Renters insurance card beside it, which the app draws paler than the mockup's pink.
 - Added while building: saving one form on `/profile` keeps unsaved text in the other, and a second contact whose phone field was only focused (the mask leaves a "(") counts as blank.
+- Deliberate difference from the mockup: the "saved" toast sits at the bottom centre, where the app shows every toast, not at the bottom right.
+- Changed after QA cycle 1: a save that gets no answer or an unexpected error now shows the "could not be saved" message (it was only in the console); a leading country code 1 is dropped from phone numbers instead of cutting off the last digit; an empty phone field no longer shows "(" when it gets focus.
+- Kept after QA cycle 1: digits after the tenth are dropped as they are typed, so a phone extension cannot be stored. The field shows exactly what is saved.
 
 ## Preflight
 2026-12-29, on the code before this change. GitHub backend: `gh`.
@@ -83,6 +86,8 @@ Local setup: this worktree's ignored `.env` is a copy of the main checkout's (de
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
+- The app's other forms (contact info, insurance, maintenance, lease, property, password reset) also show nothing when a save gets no answer or an unexpected server error.
+- The phone field in Contact info on `/profile` still cuts off the last digit of a number pasted with a leading +1.
 
 ## QA report
 (filled in stage 6; link to the QA evidence branch)
