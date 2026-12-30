@@ -1,19 +1,19 @@
 import type Stripe from 'stripe';
 import {
 	FieldValue,
-	type DocumentData,
 	type DocumentReference,
 	type Query,
 	type QuerySnapshot
 } from 'firebase-admin/firestore';
 import { PUBLIC_FRONTEND_URL } from '$env/static/public';
+import { adminLabels } from '$lib/tenantName';
 import { adminDB } from './admin';
 import { adminEmails } from './adminEmails';
 import { addDays } from './billing';
 import { sendEmail } from './email';
 import { renderBankPaymentFailedAdminEmail, renderBankPaymentFailedEmail } from './email-templates';
 import { businessToday } from './leaseDates';
-import { propertyAddress } from './leases';
+import { propertyAddress, tenantSummaries } from './leases';
 import { stripe } from './stripe';
 
 /**
@@ -221,10 +221,11 @@ async function claimEmail(ref: DocumentReference, group: EmailGroup, now: Date) 
 	});
 }
 
-const userName = (data: DocumentData | undefined) =>
-	[data?.firstName, data?.lastName].filter((p) => typeof p === 'string' && p).join(' ') ||
-	(data?.email as string | undefined) ||
-	'A tenant';
+/** How the admins' email names the payer: told apart from the other tenants of the lease. */
+async function payerLabel(uid: string, tenantIds: string[] = []): Promise<string> {
+	const people = await tenantSummaries([...new Set([uid, ...tenantIds])]);
+	return adminLabels(people)[people.findIndex((person) => person.id === uid)] ?? 'A tenant';
+}
 
 /**
  * Emails the paying tenant and every admin user that a bank payment failed, each group once.
@@ -289,7 +290,7 @@ export async function sendBankFailureEmails(
 		if (emails.length === 0) throw new Error('no admin user has an email address');
 		const content = renderBankPaymentFailedAdminEmail({
 			...details,
-			tenant: userName(tenant),
+			tenant: await payerLabel(payment.uid, lease?.tenantIds),
 			link: lease?.propertyId
 				? `${PUBLIC_FRONTEND_URL}/admin/properties/${lease.propertyId}/leases/${leaseRef.id}`
 				: `${PUBLIC_FRONTEND_URL}/admin/properties`

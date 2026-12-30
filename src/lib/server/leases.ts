@@ -41,7 +41,7 @@ export function propertyAddress(property: DocumentData | undefined) {
 		.join(', ');
 }
 
-async function tenantSummaries(tenantIds: string[]): Promise<TenantSummary[]> {
+export async function tenantSummaries(tenantIds: string[]): Promise<TenantSummary[]> {
 	const docs = await Promise.all(tenantIds.map((id) => adminDB.collection('users').doc(id).get()));
 	return docs
 		.filter((doc) => doc.exists)
