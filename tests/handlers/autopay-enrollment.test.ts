@@ -62,7 +62,7 @@ describe('autopay: Save a payment method and enroll', () => {
 			payment_method_types: ['card', 'us_bank_account'],
 			metadata: { leaseID: 'lease-1', propertyID: 'prop-1', uid: 't1', amountCents: '50000' },
 			success_url: `${PUBLIC_FRONTEND_URL}/payment?autopay_session={CHECKOUT_SESSION_ID}`,
-			cancel_url: `${PUBLIC_FRONTEND_URL}/payment`
+			cancel_url: `${PUBLIC_FRONTEND_URL}/back-to-payment.html`
 		});
 	});
 

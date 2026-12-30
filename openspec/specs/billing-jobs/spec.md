@@ -111,3 +111,72 @@ The system SHALL log each run's errors and warnings, count both in the response,
 #### Scenario: Nothing wrong
 - **WHEN** a run has no errors or warnings
 - **THEN** no email is sent to the admins
+
+### Requirement: Monthly MRR snapshot
+The system SHALL save, in each daily run, the MRR and the number of leases in effect that day as the snapshot of the current month in the business time zone, replacing that month's earlier value and leaving other months unchanged.
+
+#### Scenario: Month in progress
+- **WHEN** the job runs on March 10 and again on March 11 after a new lease started
+- **THEN** March's snapshot holds the March 11 value
+
+#### Scenario: Finished month
+- **WHEN** the job runs on April 1
+- **THEN** April's snapshot is created and March's keeps its last value
+
+#### Scenario: Leases cannot be read
+- **WHEN** a run cannot read the leases
+- **THEN** no snapshot is written and the existing one is kept
+
+#### Scenario: Snapshot cannot be saved
+- **WHEN** saving the snapshot fails
+- **THEN** the rest of the run still happens and the failure is reported as an error of the run
+
+#### Scenario: Unusable lease
+- **WHEN** a lease has no usable rent or start date
+- **THEN** no snapshot is written, because its MRR would be wrong, and the error names the lease
+
+### Requirement: Fee lookups do not fail the run
+The system SHALL report Stripe fees that could not be looked up in a daily run as one warning, not as an error, and SHALL do every other part of the run regardless. The same warning with a different number of payments SHALL NOT count as a new one when deciding whether to email it again.
+
+#### Scenario: Stripe refuses the lookups
+- **WHEN** Stripe refuses every fee lookup in a run
+- **THEN** late fees, autopay and emails are handled as usual, the run succeeds, and one warning gives the number of fees that could not be read
+
+#### Scenario: Another payment the next day
+- **WHEN** admins were emailed that 12 fees could not be read and the next day it is 13
+- **THEN** they are not emailed about it again until a week has passed
+
+#### Scenario: Slow Stripe
+- **WHEN** lookups have taken 20 seconds in a run
+- **THEN** no more are started in that run, and the rest are left for the next
+
+### Requirement: A missed run reaches a person
+Each environment SHALL have an alert, independent of the job and the site, that emails a configured address when no run started by Cloud Scheduler has succeeded for a day. It SHALL not raise an alarm while the day's run and its retries are still due.
+
+#### Scenario: Job does not run
+- **WHEN** the scheduler job is paused or missing at the scheduled time, and no run was forced after the previous scheduled one
+- **THEN** an email is sent within about two hours of that time
+
+#### Scenario: Every attempt fails
+- **WHEN** the run and all its retries fail or stop before the end, and no run was forced after the previous scheduled one
+- **THEN** an email is sent within about two hours of the scheduled time
+
+#### Scenario: A retry succeeds
+- **WHEN** the first attempt fails and a retry succeeds
+- **THEN** no email is sent by the alert
+
+#### Scenario: Missed run after a late forced run
+- **WHEN** a run was forced later in the day and the next scheduled run is missed
+- **THEN** an email is sent once 24 hours have passed since the forced run
+
+#### Scenario: Problem lasts
+- **WHEN** no run succeeds on the following days either
+- **THEN** the email is sent again each day
+
+#### Scenario: Clocks change
+- **WHEN** 25 hours pass between two successful runs because daylight saving time ends
+- **THEN** no email is sent
+
+#### Scenario: Setup is repeated
+- **WHEN** the setup script runs again for the same project
+- **THEN** the existing alert is updated and no second one is created

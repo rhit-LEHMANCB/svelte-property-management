@@ -18,6 +18,7 @@
 	import Field from '$lib/Components/Forms/Field.svelte';
 	import { errorsAfterSubmit } from '$lib/forms/errorsAfterSubmit';
 	import { formProblem } from '$lib/forms/formProblem';
+	import { saveFailed } from '$lib/forms/saveFailed';
 	import { formatDateTime } from '$lib/Components/DataList/format';
 
 	let { data }: { data: PageData } = $props();
@@ -36,7 +37,8 @@
 				reset();
 				successToast('Successfully added maintenance request.', toastStore);
 			}
-		}
+		},
+		onError: saveFailed('Your request could not be sent.', (text) => ($message = text))
 	});
 	const shown = gate(errors);
 	const problem = $derived(formProblem($message));

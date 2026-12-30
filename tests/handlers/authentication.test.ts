@@ -62,6 +62,22 @@ describe('authentication: session establishment (POST /api/signin)', () => {
 		}
 	);
 
+	it.each([
+		['no token', {}],
+		['a number', { idToken: 123 }],
+		['an empty token', { idToken: '' }],
+		['null', null]
+	])(
+		'Scenario: Missing ID token (%s) responds 401 "Invalid ID token" and sets no cookie',
+		async (_name, body) => {
+			const result = await call(POST, { body });
+
+			expect(result).toMatchObject({ status: 401, error: 'Invalid ID token' });
+			expect(result.cookies.calls.set).toHaveLength(0);
+			expect(services.auth.verifyIdToken).not.toHaveBeenCalled();
+		}
+	);
+
 	it('a verification failure that is not the token (certificate fetch) stays a server error', async () => {
 		services.auth.verifyIdToken.mockRejectedValue(
 			Object.assign(new Error('network'), { code: 'app/network-error' })
@@ -184,6 +200,25 @@ describe('authentication: route protection (hooks.server handle)', () => {
 		}
 		return { locals, resolved, redirect: undefined };
 	};
+
+	it.each([
+		['a page', new Response('ok'), 'private, no-cache'],
+		['a missing page', new Response('gone', { status: 404 }), 'private, no-cache'],
+		[
+			'a response with its own rule',
+			new Response('pdf', { headers: { 'cache-control': 'private, no-store' } }),
+			'private, no-store'
+		]
+	])('Scenario: Shared cache: %s is never kept for other visitors', async (_name, answer, rule) => {
+		services.auth.verifySessionCookie.mockResolvedValue({ uid: 'tenant-7' });
+
+		const response = await handle({
+			event: { url: new URL('http://localhost/x'), cookies: { get: () => 'c' }, locals: {} },
+			resolve: async () => answer
+		} as never);
+
+		expect(response.headers.get('cache-control')).toBe(rule);
+	});
 
 	it('Scenario: a valid session sets locals.userID to the verified uid', async () => {
 		services.auth.verifySessionCookie.mockResolvedValue({ uid: 'tenant-7' });

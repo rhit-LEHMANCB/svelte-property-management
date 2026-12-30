@@ -11,6 +11,7 @@
 	import Card from '$lib/Components/Shell/Card.svelte';
 	import Field, { type FieldAttrs } from './Field.svelte';
 	import { errorsAfterSubmit } from '$lib/forms/errorsAfterSubmit';
+	import { saveFailed } from '$lib/forms/saveFailed';
 
 	let {
 		data,
@@ -35,7 +36,11 @@
 		// Plain form posts: the email rows go as repeated `emails` fields, next to the PDF file.
 		dataType: 'form',
 		taintedMessage: false,
-		onSubmit: () => markSubmitted()
+		onSubmit: () => markSubmitted(),
+		onError: saveFailed(
+			'The lease could not be saved.',
+			(text) => ($message = { type: 'error', text })
+		)
 	});
 	const shown = gate(errors);
 
@@ -153,7 +158,7 @@
 				disabled={$submitting}>Save anyway</button
 			>
 		</Notice>
-	{:else if $message?.type === 'document' || $message?.type === 'error'}
+	{:else if $message?.type === 'document'}
 		<Notice tone="error"><p>{$message.text}</p></Notice>
 	{:else if $message?.type === 'emailFailures'}
 		<Notice tone="warning" urgent>
@@ -301,6 +306,10 @@
 			</Field>
 		</Card>
 
+		{#if $message?.type === 'error'}
+			<!-- Next to the button: the top of this long form is usually out of sight when saving. -->
+			<Notice tone="error"><p>{$message.text}</p></Notice>
+		{/if}
 		<FormActions>
 			<button type="submit" class="btn preset-filled-primary-500" disabled={$submitting}
 				>Save lease</button

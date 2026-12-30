@@ -150,7 +150,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		success_url: bank
 			? `${PUBLIC_FRONTEND_URL}/payment/success?bank={CHECKOUT_SESSION_ID}`
 			: `${PUBLIC_FRONTEND_URL}/payment/success`,
-		cancel_url: `${PUBLIC_FRONTEND_URL}/payment`
+		cancel_url: `${PUBLIC_FRONTEND_URL}/back-to-payment.html`
 	};
 	const session = await stripe.checkout.sessions.create(params).catch(async (err) => {
 		// No session, so no payment: the record would only be clutter.

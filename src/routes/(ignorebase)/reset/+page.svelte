@@ -10,6 +10,7 @@
 	import { errorsAfterSubmit } from '$lib/forms/errorsAfterSubmit';
 	import AuthCard from '$lib/Components/Shell/AuthCard.svelte';
 	import FormActions from '$lib/Components/Shell/FormActions.svelte';
+	import Notice from '$lib/Components/Shell/Notice.svelte';
 	import Field from '$lib/Components/Forms/Field.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -32,6 +33,18 @@
 	const actionCode = data.oobCode;
 
 	let submitting = false;
+	/** The link was already used or is too old: trying again cannot work, a new link can. */
+	let linkExpired = $state(false);
+
+	function resetFailed(err: unknown) {
+		submitting = false;
+		const code = (err as { code?: string } | undefined)?.code;
+		if (code === 'auth/invalid-action-code' || code === 'auth/expired-action-code') {
+			linkExpired = true;
+		} else {
+			errorToast('Error resetting password. Please try again.', toastStore);
+		}
+	}
 
 	async function handleVerifyPasswordReset(event: Event) {
 		// Before anything else, so a submit before hydration never posts the passwords.
@@ -64,15 +77,9 @@
 						};
 						modalStore.trigger(modal);
 					})
-					.catch(() => {
-						submitting = false;
-						errorToast('Error resetting password. Please try again.', toastStore);
-					});
+					.catch(resetFailed);
 			})
-			.catch(() => {
-				submitting = false;
-				errorToast('Error resetting password. Please try again.', toastStore);
-			});
+			.catch(resetFailed);
 	}
 </script>
 
@@ -118,6 +125,12 @@
 					/>
 				{/snippet}
 			</Field>
+			{#if linkExpired}
+				<Notice tone="error">
+					<p>This reset link has expired or was already used.</p>
+					<p><a href="/forgot" class="underline underline-offset-2">Request a new link</a></p>
+				</Notice>
+			{/if}
 			<FormActions>
 				<button type="submit" data-needs-hydration class="btn preset-filled-primary-500 w-full"
 					>Change Password</button
