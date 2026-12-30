@@ -3,25 +3,40 @@ import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 as zod } from 'sveltekit-superforms/adapters';
 import { adminAuth, adminDB, adminStorage } from '$lib/server/admin';
 import { error, fail } from '@sveltejs/kit';
-import { profileSchema } from '$lib/schemas';
+import { emergencyContactsSchema, profileSchema } from '$lib/schemas';
+import { contactsToForm, formToContacts } from '$lib/emergencyContacts';
 import { PUBLIC_FB_STORAGE_BUCKET } from '$env/static/public';
 import { stripe } from '$lib/server/stripe';
 import { verifyPassword } from '$lib/server/verifyPassword';
 import { getUserDataOrError, getUserIdOrError } from '$lib/server/authHelpers';
 
+// Two forms on one page: each needs its own id so an answer reaches only the form that was sent.
+const CONTACT_FORM = { id: 'contact' };
+const EMERGENCY_FORM = { id: 'emergency' };
+
 export const load = (async (event) => {
 	const userId = getUserIdOrError(event.locals.userID);
 	const userData = await getUserDataOrError(userId);
 
-	const form = await superValidate(userData, zod(profileSchema));
+	const form = await superValidate(userData, zod(profileSchema), CONTACT_FORM);
+	// Only tenants have emergency contacts.
+	const emergencyForm =
+		userData.permissions === 'admin'
+			? null
+			: await superValidate(
+					contactsToForm(userData.emergencyContacts),
+					zod(emergencyContactsSchema),
+					{ ...EMERGENCY_FORM, errors: false }
+				);
 	return {
-		form
+		form,
+		emergencyForm
 	};
 }) satisfies PageServerLoad;
 
 export const actions = {
 	contact: async (event) => {
-		const form = await superValidate(event, zod(profileSchema));
+		const form = await superValidate(event, zod(profileSchema), CONTACT_FORM);
 
 		const userId = getUserIdOrError(event.locals.userID);
 
@@ -100,6 +115,32 @@ export const actions = {
 			}
 
 			return message(form, 'Your changes could not be saved. Please try again.', { status: 500 });
+		}
+
+		return message(form, 'Form submitted');
+	},
+	emergency: async (event) => {
+		const userId = getUserIdOrError(event.locals.userID);
+		const userData = await getUserDataOrError(userId);
+		if (userData.permissions === 'admin') {
+			throw error(403, 'Only tenants have emergency contacts.');
+		}
+
+		const form = await superValidate(event, zod(emergencyContactsSchema), EMERGENCY_FORM);
+		if (!form.valid) {
+			return message(form, 'Invalid form');
+		}
+
+		try {
+			await adminDB
+				.collection('users')
+				.doc(userId)
+				.update({ emergencyContacts: formToContacts(form.data) });
+		} catch (err) {
+			console.log(err instanceof Error ? err.message : err);
+			return message(form, 'Your emergency contacts could not be saved. Please try again.', {
+				status: 500
+			});
 		}
 
 		return message(form, 'Form submitted');

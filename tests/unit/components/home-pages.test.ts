@@ -30,7 +30,8 @@ const summary = {
 	autopayOn: false,
 	openRequests: 2,
 	hasProperty: true,
-	insurance: { state: 'on-file', endDate: '2099-01-01', companyName: 'Acme Mutual' }
+	insurance: { state: 'on-file', endDate: '2099-01-01', companyName: 'Acme Mutual' },
+	emergencyContacts: [] as { name: string; relationship: string }[]
 };
 
 function dashboard(overrides: Record<string, unknown> = {}, summaryOverrides = {}) {
@@ -151,6 +152,46 @@ describe('home-dashboards: Tenant lease and insurance cards', () => {
 		for (const name of ['Balance', 'Autopay', 'Maintenance', 'Your lease']) {
 			expect(region(doc, name), name).toBeNull();
 		}
+	});
+});
+
+describe('home-dashboards: Tenant emergency contacts card', () => {
+	const card = (doc: Doc) => region(doc, 'Emergency contacts')!;
+
+	it('Scenario: Missing', () => {
+		const missing = card(dashboard());
+		expect(text(missing)).toContain('Missing');
+		expect(text(missing)).toContain('No emergency contact is on file.');
+		expect(text(missing.querySelector('a'))).toBe('Add emergency contact');
+		expect(missing.querySelector('a')?.getAttribute('href')).toBe('/profile#emergency-contacts');
+	});
+
+	it('Scenario: On file', () => {
+		const onFile = card(
+			dashboard(
+				{},
+				{
+					emergencyContacts: [
+						{ name: 'Maria Rivera', relationship: 'Mother' },
+						{ name: 'Dev Patel', relationship: 'Friend' }
+					]
+				}
+			)
+		);
+		expect(text(onFile)).toContain('On file');
+		expect(text(onFile)).not.toContain('Missing');
+		expect([...onFile.querySelectorAll('dt, dd')].map((el) => text(el))).toEqual([
+			'Mother',
+			'Maria Rivera',
+			'Friend',
+			'Dev Patel'
+		]);
+		expect(text(onFile.querySelector('a'))).toBe('Update emergency contacts');
+		expect(onFile.querySelector('a')?.getAttribute('href')).toBe('/profile#emergency-contacts');
+	});
+
+	it('Scenario: No lease', () => {
+		expect(card(dashboard({ leaseCards: [], noLease: true }))).not.toBeNull();
 	});
 });
 

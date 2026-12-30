@@ -1,5 +1,6 @@
 import validator from 'validator';
 import { z } from 'zod';
+import { secondContact } from '$lib/emergencyContacts';
 
 export const profileSchema = z.object({
 	firstName: z
@@ -116,6 +117,55 @@ export const insuranceSchema = z
 		message: 'End date must be after start date',
 		path: ['endDate']
 	});
+
+const contactFields = {
+	name: z
+		.string()
+		.trim()
+		.min(1, 'Please enter a name')
+		.max(100, 'Name cannot exceed 100 characters'),
+	relationship: z
+		.string()
+		.trim()
+		.min(1, 'Please say how you know them')
+		.max(100, 'Relationship cannot exceed 100 characters'),
+	phoneNumber: z
+		.string()
+		.trim()
+		.refine((v) => validator.isMobilePhone(v), 'Please enter a valid phone number'),
+	// Empty means none.
+	email: z
+		.string()
+		.trim()
+		.max(320, 'Email is too long')
+		.refine((v) => v === '' || emailSchema.safeParse(v).success, 'Please enter a valid email')
+};
+const contactSchema = z.object(contactFields);
+
+/** A tenant's emergency contacts: the first is required, the second is all or nothing. */
+export const emergencyContactsSchema = z
+	.object({
+		...contactFields,
+		secondName: z.string().trim(),
+		secondRelationship: z.string().trim(),
+		secondPhoneNumber: z.string().trim(),
+		secondEmail: z.string().trim()
+	})
+	.superRefine((form, ctx) => {
+		const second = secondContact(form);
+		if (!second) return;
+		const fieldOf = {
+			name: 'secondName',
+			relationship: 'secondRelationship',
+			phoneNumber: 'secondPhoneNumber',
+			email: 'secondEmail'
+		};
+		for (const issue of contactSchema.safeParse(second).error?.issues ?? []) {
+			const field = fieldOf[issue.path[0] as keyof typeof fieldOf];
+			ctx.addIssue({ code: 'custom', message: issue.message, path: [field] });
+		}
+	});
+export type EmergencyContactsInput = z.infer<typeof emergencyContactsSchema>;
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

@@ -52,7 +52,7 @@ test.describe('user-profile: changing the email asks for the current password', 
 		await expect(password).toBeVisible();
 
 		await password.fill('not-the-password');
-		await page.getByRole('button', { name: 'Save' }).click();
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.getByText('Enter your current password to change your email.')).toBeVisible();
 
 		await page.reload();
@@ -79,7 +79,7 @@ test.describe('user-profile: saving contact info', () => {
 
 		await page.getByLabel('First Name').fill('Tess');
 		await page.getByLabel('Last Name').fill('Renter');
-		await page.getByRole('button', { name: 'Save' }).click();
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.getByText('Successfully updated user info.')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 

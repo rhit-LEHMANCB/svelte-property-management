@@ -16,6 +16,8 @@ export interface DocumentWithId {
 	data: FirebaseFirestore.DocumentData;
 	/** On the admin users list: the property of the user's current lease, if any. */
 	property?: { id: string; address: string } | null;
+	/** On the admin users list: whether the user is on a current lease. */
+	hasCurrentLease?: boolean;
 }
 
 export interface PhotoItem {

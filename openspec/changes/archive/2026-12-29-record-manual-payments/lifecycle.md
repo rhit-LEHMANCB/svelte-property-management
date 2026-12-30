@@ -1,7 +1,7 @@
 # Lifecycle: record-manual-payments
 
 - Branch: `record-manual-payments`
-- Stage: 7 Production PR (waiting for the human merge)
+- Stage: **complete (archived automatically on 2026-12-29 after the production release `5de16e5`)**
 - Review round: 3 of 5 (passed)
 - QA cycle: 2 of 3 (passed)
 - Started: 2026-12-28
@@ -137,3 +137,6 @@ Highest risk first. 1 to 5 need Stripe test payments, the daily job or an inbox;
 
 ## Halted
 (only if the run halted: stage, reason, evidence, next step for a human)
+
+## Archive
+Archived automatically on 2026-12-29 after the production release `5de16e5` ([workflow run](https://github.com/rhit-LEHMANCB/svelte-property-management/actions/runs/52558736461)). That marks this lifecycle complete.

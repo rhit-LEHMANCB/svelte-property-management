@@ -15,6 +15,7 @@
 	const pastLeases = $derived(data.leaseCards.filter((lease) => lease.status === 'ended'));
 	const summary = $derived(data.summary);
 	const insurance = $derived(data.summary.insurance);
+	const contacts = $derived(data.summary.emergencyContacts);
 	const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 	const cents = (amount: number) => currency.format(amount / 100);
 	// Lease dates are calendar days (YYYY-MM-DD); parse them as local so they are not shifted a day.
@@ -154,6 +155,27 @@
 					</dl>
 					<a class="btn preset-tonal" href="/insurance">Update insurance</a>
 				{/if}
+			</Card>
+			<Card as="section" aria-label="Emergency contacts" title="Emergency contacts">
+				{#snippet actions()}
+					<span
+						class="badge {contacts.length > 0 ? 'preset-filled-success-500' : 'preset-tonal-error'}"
+						>{contacts.length > 0 ? 'On file' : 'Missing'}</span
+					>
+				{/snippet}
+				{#if contacts.length > 0}
+					<dl class="grid grid-cols-[fit-content(50%)_1fr] gap-x-4 gap-y-1">
+						{#each contacts as contact}
+							<dt class="opacity-70 wrap-anywhere">{contact.relationship}</dt>
+							<dd class="min-w-0 wrap-anywhere">{contact.name}</dd>
+						{/each}
+					</dl>
+				{:else}
+					<p class="opacity-80">No emergency contact is on file.</p>
+				{/if}
+				<a class="btn preset-tonal" href="/profile#emergency-contacts"
+					>{contacts.length > 0 ? 'Update emergency contacts' : 'Add emergency contact'}</a
+				>
 			</Card>
 		</div>
 		{#if pastLeases.length > 0}
