@@ -1,9 +1,10 @@
 # Lifecycle: admin-finances
 
 - Branch: `feat/admin-finances`
-- Stage: 5 Ship to develop
+- Stage: 6 QA on the dev site
 - Review round: 2 of 5 (exit: no blockers or majors)
-- QA cycle: 0 of 3
+- QA cycle: 1 of 3
+- PR into `develop`: #222, merged 2026-12-30 as `437b2e9`, all checks green
 - Started: 2026-12-30
 
 ## Interview summary
@@ -68,6 +69,12 @@ Made 2026-12-30: https://claude.ai/artifact/PHR5CEHddDhBVsEbxAYkoz (private). Re
 - The collected chart has two parts (Rent, Other income); the table has every category.
 - Changed at Gate A on 2026-12-30, at the user's request: the MRR tile says "Rent charged, before fees", and Properties shows "Gross collected" and "Net collected" instead of "Collected".
 - Months without a known Stripe fee or MRR snapshot say so and never show zero.
+
+Deliberate deviations from the mockup, all from review:
+- "Other income" is striped in the chart and its legend, so it is not told apart by color alone.
+- Fees that Stripe does not have say "Not available" instead of "Not known yet", with their own notice.
+- The note under the monthly table adds that what Stripe bills separately, such as invoicing fees, is not included.
+- The note under Properties says net does not include the fee "for N payments", without "yet".
 
 ## Preflight
 
