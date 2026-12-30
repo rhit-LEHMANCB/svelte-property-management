@@ -68,6 +68,19 @@ const ALL: Record<string, emails.EmailContent> = {
 		...bank,
 		tenant: 'Alexandria Rivera-Montgomery'
 	}),
+	renderMaintenanceRequestEmail: emails.renderMaintenanceRequestEmail({
+		subject: 'W'.repeat(50),
+		description: `The sink drips.\n${LONG_WORD}`,
+		propertyAddress: address,
+		tenant: 'Alexandria Rivera-Montgomery (alexandria.rivera-montgomery@example.test)',
+		link
+	}),
+	renderMaintenanceClosedEmail: emails.renderMaintenanceClosedEmail({
+		subject: 'W'.repeat(50),
+		workDone: `Replaced the washer.\n${LONG_WORD}`,
+		propertyAddress: address,
+		link
+	}),
 	renderJobProblemsEmail: emails.renderJobProblemsEmail({
 		date: '2026-11-07',
 		problems: [LONG_WORD, 'lease b: no email address'],

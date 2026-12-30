@@ -1,4 +1,3 @@
-import { adminDB } from './admin';
 import { loadLeaseLedger } from './balance';
 import type { Ledger } from './billing';
 import { latestOpenCharge, leaseRefOf, loadCharges, ownEnrollment } from './autopayStore';
@@ -11,6 +10,7 @@ import {
 } from './bankPayments';
 import { addDays } from './billing';
 import { businessToday } from './leaseDates';
+import { tenantRequests } from './maintenance';
 import type { loadTenantLeases } from './leases';
 
 type TenantLease = Awaited<ReturnType<typeof loadTenantLeases>>[number]['lease'];
@@ -91,15 +91,9 @@ export async function tenantLeaseSummaries(
 
 export type TenantLeaseSummary = Awaited<ReturnType<typeof tenantLeaseSummaries>>[number];
 
-/** The number of open maintenance requests for a property. */
-export async function openRequestCount(propertyId: string) {
-	const snapshot = await adminDB
-		.collection('maintenance')
-		.where('propertyId', '==', propertyId)
-		.where('status', '==', 'Open')
-		.get();
-	return snapshot.docs.length;
-}
+/** The number of open maintenance requests a tenant sees for the property they live in. */
+export const openRequestCount = async (tenant: Parameters<typeof tenantRequests>[1]) =>
+	(await tenantRequests('Open', tenant)).length;
 
 export const INSURANCE_ENDING_SOON_DAYS = 30;
 

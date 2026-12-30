@@ -61,8 +61,6 @@ The system SHALL notify the landlord when a request is submitted and the tenant 
 - **THEN** an email is sent to the admin
 
 ## Known Gaps
-- Lists are capped at 5 with no pagination or "show more".
-- Closing does not check that the request exists or is still open; a closed request can be re-closed, overwriting `workDone`.
 - `propertyAddress` and `submitter` are copied at submit time and not updated if the property or user is edited.
 - There is no way for a tenant to edit or cancel a request.
-- Querying by status plus ordering needs Firestore composite indexes that are not checked into the repo.
+- Requests from before `submitterId` was stored are matched to their sender by name only, so a tenant with (or who takes) an earlier tenant's name sees that person's old requests at the same property.

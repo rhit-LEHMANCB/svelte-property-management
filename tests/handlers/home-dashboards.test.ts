@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeTimestamp } from '../helpers/fakeFirestore';
 import { load as adminPageLoad } from '../../src/routes/(authenticated)/admin/+page.server';
 import { load as layoutLoad } from '../../src/routes/(authenticated)/+layout.server';
 import { load as homeLoad } from '../../src/routes/(authenticated)/+page.server';
@@ -29,7 +30,7 @@ const openRequest = (id: string, propertyId: string) =>
 		description: 'Drips',
 		status: 'Open',
 		propertyId,
-		dateAdded: new Date('2026-01-01T00:00:00Z')
+		dateAdded: FakeTimestamp.fromMillis(Date.UTC(2026, 0, 1))
 	});
 
 describe('home-dashboards: Tenant summary tiles', () => {
@@ -48,6 +49,13 @@ describe('home-dashboards: Tenant summary tiles', () => {
 		openRequest('r1', 'p1');
 		openRequest('r2', 'p1');
 		db.seed('maintenance/r3', { subject: 'Done', status: 'Closed', propertyId: 'p1' });
+		// An earlier tenant's, which Maintenance does not show either.
+		db.seed('maintenance/r4', {
+			subject: 'Old',
+			status: 'Open',
+			propertyId: 'p1',
+			dateAdded: FakeTimestamp.fromMillis(Date.UTC(2019, 0, 1))
+		});
 
 		const { data } = await dashboardOf('t1');
 

@@ -36,4 +36,6 @@ export interface MaintenanceRequest {
 	dateAdded?: Date;
 	dateClosed?: Date;
 	submitter: string;
+	/** For admins: closing it emails the tenant who sent it, if they still have an account. */
+	emailsSubmitter?: boolean;
 }
