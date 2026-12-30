@@ -48,7 +48,7 @@ const ONLINE_LABELS: Record<string, string> = {
 };
 
 /** When a stored date is, in milliseconds, or undefined when it cannot be read. */
-function timeOf(value: StoredDate | undefined) {
+export function timeOf(value: StoredDate | undefined) {
 	if (value === undefined || value === null) return undefined;
 	const date =
 		typeof value === 'string' ? new Date(value) : value instanceof Date ? value : value.toDate?.();
@@ -57,6 +57,27 @@ function timeOf(value: StoredDate | undefined) {
 }
 
 const isoDay = (iso: string) => businessToday(new Date(iso));
+
+/** An amount, with the transaction it comes from; none for a stored total above its transactions. */
+type Amount = { transaction?: RentTransaction; cents: number };
+
+/**
+ * Splits what was recorded for one charge into amounts with a usable date and amounts without one.
+ * A total from before transactions were the record, or more than they add up to, has no date.
+ */
+export function splitByDate(transactions: RentTransaction[], totalCents: number) {
+	const dated: Required<Amount>[] = [];
+	const undated: Amount[] = [];
+	let listedCents = 0;
+	for (const transaction of transactions) {
+		const cents = toCents(Number(transaction.amount) || 0);
+		if (cents === 0) continue;
+		listedCents += cents;
+		(timeOf(transaction.date) === undefined ? undated : dated).push({ transaction, cents });
+	}
+	if (totalCents > listedCents) undated.push({ cents: totalCents - listedCents });
+	return { dated, undated };
+}
 
 type Part = { label: string; transaction: RentTransaction & PaymentTags };
 
@@ -69,18 +90,14 @@ export function buildHistory(
 	const parts: Part[] = [];
 	const undated: PaymentPart[] = [];
 	const add = (label: string, transactions: RentTransaction[], totalCents: number) => {
-		let listedCents = 0;
-		for (const transaction of transactions) {
-			const cents = toCents(Number(transaction.amount) || 0);
-			if (cents === 0) continue;
-			listedCents += cents;
-			// Manual payments are listed from their own documents.
-			if (transaction.manualPaymentId) continue;
-			if (timeOf(transaction.date) === undefined) undated.push({ label, cents });
-			else parts.push({ label, transaction });
+		const split = splitByDate(transactions, totalCents);
+		// Manual payments are listed from their own documents.
+		for (const { transaction } of split.dated) {
+			if (!transaction.manualPaymentId) parts.push({ label, transaction });
 		}
-		// A total from before transactions were the record, or more than they add up to.
-		if (totalCents > listedCents) undated.push({ label, cents: totalCents - listedCents });
+		for (const { transaction, cents } of split.undated) {
+			if (!transaction?.manualPaymentId) undated.push({ label, cents });
+		}
 	};
 
 	const lateFees = Object.entries(records.lateFees).sort(([a], [b]) => a.localeCompare(b));

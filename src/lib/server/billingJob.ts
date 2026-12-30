@@ -42,16 +42,19 @@ import {
 	type EmailContent,
 	type ReminderItem
 } from './email-templates';
+import { saveSnapshot } from './finances';
 import { reportJobProblems } from './jobAlerts';
 import { businessToday, leaseStatus, type LeaseDoc } from './leaseDates';
 import { propertyAddress } from './leases';
+import { fillInStripeFees } from './stripeFees';
 
 /**
  * The daily billing job: charges late fees for months that became late, charges autopay for leases
  * with money due, emails a notice for each fee charged and each autopay failure, and emails due-date
  * reminders 7 days before and on the due date (autopay tenants get one autopay notice instead). It
  * is safe to run again: fees are created only when missing, autopay charges are claimed once per
- * due date, tenant and attempt, and every email is recorded once sent.
+ * due date, tenant and attempt, and every email is recorded once sent. It also keeps figures for the
+ * finances page: the month's MRR, and Stripe's fees that are still missing.
  */
 
 const LOCK_MINUTES = 10;
@@ -356,7 +359,9 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 		problemsEmailed: 0
 	};
 	try {
+		let leasesRead = true;
 		const leaseDocs = await readLeases().catch((err) => {
+			leasesRead = false;
 			// Nothing ran: an error like any other, so it is stored, reported and answered with a 500.
 			summary.errors.push(
 				`could not read the leases: ${err instanceof Error ? err.message : String(err)}`
@@ -419,6 +424,34 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 			}
 			// A long run keeps its lock, so a scheduler retry does not start a second run meanwhile.
 			await extendLock(token).catch(() => undefined);
+		}
+		// Not after a failed read: that would save an MRR of 0.
+		if (leasesRead) {
+			try {
+				await saveSnapshot(
+					leaseDocs.map((doc) => doc.data() as LeaseDoc),
+					now
+				);
+			} catch (err) {
+				summary.errors.push(
+					`could not save this month's MRR: ${err instanceof Error ? err.message : String(err)}`
+				);
+			}
+		}
+		try {
+			const { failed, reason } = await fillInStripeFees(
+				leaseDocs.map((doc) => doc.ref),
+				() => extendLock(token).catch(() => undefined)
+			);
+			if (failed > 0) {
+				summary.warnings.push(
+					`could not read what Stripe charged for ${failed} ${failed === 1 ? 'payment' : 'payments'}: ${reason}`
+				);
+			}
+		} catch (err) {
+			summary.warnings.push(
+				`could not look for missing Stripe fees: ${err instanceof Error ? err.message : String(err)}`
+			);
 		}
 		summary.problemsEmailed = await reportJobProblems(summary);
 	} finally {
