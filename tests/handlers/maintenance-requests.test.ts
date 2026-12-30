@@ -252,6 +252,20 @@ describe('maintenance-requests: close request (POST /api/request/{id}/close)', (
 		expect(closed).toMatchObject({ subject: 'Subject m1', propertyId: 'prop-1' });
 	});
 
+	it('Scenario: Provider details stay in the logs: closing a request', async () => {
+		seedAdmin('admin-1');
+		// No such request, so Firestore refuses the update.
+		const result = await call(closeRequest, {
+			userID: 'admin-1',
+			params: { requestId: 'missing' },
+			body: { workDone: 'Replaced the washer' }
+		});
+		expect(result).toMatchObject({
+			status: 500,
+			error: 'The request could not be closed. Please try again.'
+		});
+	});
+
 	it('Scenario: Missing note responds 400 "Please provide work done." and leaves the request open', async () => {
 		seedAdmin('admin-1');
 		seedRequest('m1', { status: 'Open' });

@@ -501,6 +501,11 @@ describe('finance-report: page and CSV agree', () => {
 		expect((await reportOf()).total.grossCents).toBe(0);
 	});
 
+	it('Scenario: Two tenants without a name: the email tells who owes', async () => {
+		seedTenant('t1', { firstName: 'New', lastName: 'User' });
+		expect((await reportOf()).outstanding[0].tenants).toEqual(['New User (t1@example.com)']);
+	});
+
 	it('names tenants and properties from their records', async () => {
 		const report = await reportOf();
 		expect(report.outstanding[0].tenants).toEqual(['Tom Tenant']);

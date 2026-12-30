@@ -407,12 +407,22 @@ describe('autopay: Admin visibility', () => {
 		const leases = await listPropertyLeases('prop-1', new Date('2026-03-12T17:00:00Z'));
 		const lease1 = leases.find((l) => l.id === 'lease-1')!;
 		expect(lease1.autopay).toEqual([
-			{ tenantId: 't1', name: 'Tom Tenant', method: 'Visa ending 4242', amountCents: 30000 },
-			{ tenantId: 't2', name: 'Tom Tenant', method: 'Visa ending 4242', amountCents: null }
+			{
+				tenantId: 't1',
+				name: 'Tom Tenant (t1@example.com)',
+				method: 'Visa ending 4242',
+				amountCents: 30000
+			},
+			{
+				tenantId: 't2',
+				name: 'Tom Tenant (t2@example.com)',
+				method: 'Visa ending 4242',
+				amountCents: null
+			}
 		]);
 		expect(lease1.autopayStatus).toEqual({
 			state: 'failed',
-			name: 'Tom Tenant',
+			name: 'Tom Tenant (t2@example.com)',
 			day: '2026-03-02',
 			amountCents: 70000,
 			attempts: 2

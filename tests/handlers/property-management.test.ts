@@ -232,6 +232,25 @@ describe('property-management: property photos', () => {
 		expect(services.storage.log.deleted).toEqual(['properties/prop-1/images/a.png']);
 	});
 
+	it('Scenario: Provider details stay in the logs: changing photos', async () => {
+		seedAdmin('admin-1');
+		// No such property, so Firestore refuses both updates.
+		const params = { propertyId: 'missing' };
+		const photo = { id: 'a.png', photoUrl: 'ua' };
+		expect(
+			await call(reorderPhotos, { userID: 'admin-1', params, body: { photos: [photo] } })
+		).toMatchObject({
+			status: 500,
+			error: 'The photo order could not be saved. Please try again.'
+		});
+		expect(
+			await call(deletePhoto, { method: 'DELETE', userID: 'admin-1', params, body: { photo } })
+		).toMatchObject({
+			status: 500,
+			error: 'The photo could not be deleted. Please try again.'
+		});
+	});
+
 	it('Scenario: a non-admin cannot reorder or delete photos', async () => {
 		seedTenant('tenant-1');
 		seedProperty('prop-1', { photos: [{ id: 'a.png', photoUrl: 'ua' }] });

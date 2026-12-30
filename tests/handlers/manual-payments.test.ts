@@ -779,6 +779,22 @@ describe('user-management: tell accounts apart for admins', () => {
 		}
 	});
 
+	it('Scenario: Tenants of a lease who share a name are told apart, for admins only', async () => {
+		setup();
+		seedTenant('sam', { firstName: 'Alex', lastName: 'Rivera' });
+		services.sendEmail.mockRejectedValue(new Error('bounced'));
+		expect((await record(check)).json.emailFailures).toEqual([
+			'Alex Rivera (alex@example.com)',
+			'Alex Rivera (sam@example.com)'
+		]);
+		const admin = await call(paymentsLoad, {
+			userID: 'admin-1',
+			params: { propertyId: 'prop-1', leaseId: 'lease-1' }
+		});
+		expect(admin.data.payments[0].paidBy).toBe('Alex Rivera (alex@example.com)');
+		expect((await tenantPaymentHistory('lease-1'))[0].paidBy).toBe('Alex Rivera');
+	});
+
 	it('Scenario: a receipt that could not be sent names the account', async () => {
 		setup();
 		seedTenant('alex', unnamed);

@@ -202,6 +202,21 @@ test.describe('names and messages for admins', () => {
 		await expect(dialog.getByLabel('Amount')).toHaveValue('700');
 	});
 
+	test('Scenario: Two people without a name: the delete question says which one', async ({
+		page
+	}) => {
+		await signIn(page, ADMIN);
+		await page.goto('/admin/users');
+		await page.waitForLoadState('networkidle');
+		await page.getByRole('searchbox', { name: 'Search users' }).fill('twin-b');
+		await page.getByRole('button', { name: 'Actions for New User (twin-b@e2e.test)' }).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toContainText('delete New User (twin-b@e2e.test)?');
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(dialog).toHaveCount(0);
+	});
+
 	test('Scenario: Auth creation fails: an email that has an account is named as the reason', async ({
 		page
 	}) => {

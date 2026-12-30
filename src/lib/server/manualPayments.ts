@@ -1,5 +1,5 @@
 import type { DocumentReference } from 'firebase-admin/firestore';
-import { adminLabel } from '$lib/tenantName';
+import { adminLabels } from '$lib/tenantName';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { PUBLIC_FRONTEND_URL } from '$env/static/public';
 import {
@@ -761,28 +761,27 @@ async function emailTenants(
 			.map((user) => {
 				const { firstName, lastName, email } = user.data()!;
 				const name = `${firstName ?? ''} ${lastName ?? ''}`.trim();
-				return {
-					uid: user.id,
-					email,
-					name: name || 'A tenant',
-					/** For the admin only: the emails themselves never show another person's address. */
-					label: adminLabel({ name, email })
-				};
+				return { uid: user.id, email, name };
 			});
+		// For the admin only: the emails themselves never show another person's address.
+		const labels = adminLabels(tenants);
 		const content = await render({
 			address: propertyAddress(property.data()),
 			link: `${PUBLIC_FRONTEND_URL}/payment`,
-			nameOf: (uid) => tenants.find((t) => t.uid === uid)?.name ?? 'A former tenant'
+			nameOf: (uid) => {
+				const tenant = tenants.find((t) => t.uid === uid);
+				return tenant ? tenant.name || 'A tenant' : 'A former tenant';
+			}
 		});
 		// One at a time: the email provider limits how many it takes per second.
 		const failed: string[] = [];
-		for (const tenant of tenants) {
+		for (const [i, tenant] of tenants.entries()) {
 			try {
 				if (!tenant.email) throw new Error('no email address');
 				await sendEmail({ to: tenant.email, ...content });
 			} catch (err) {
 				console.error(`Manual payment email to tenant ${tenant.uid} failed`, err);
-				failed.push(tenant.label);
+				failed.push(labels[i]);
 			}
 		}
 		return failed;

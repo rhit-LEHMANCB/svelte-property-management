@@ -360,6 +360,19 @@ describe('leases: Overlap warning', () => {
 		expect(await leases()).toHaveLength(1);
 	});
 
+	it('Scenario: Two tenants without a name are told apart by email in the overlap', async () => {
+		setup();
+		for (const id of ['tenant-2', 'tenant-3']) {
+			seedTenant(id, { firstName: 'New', lastName: 'User' });
+		}
+		seedLease('existing', { tenantIds: ['tenant-2', 'tenant-3'], startDate: '2026-06-01' });
+		const result = await create(leaseForm({}));
+		expect(result.data.form.message.overlapping[0].tenantNames).toEqual([
+			'New User (tenant-2@example.com)',
+			'New User (tenant-3@example.com)'
+		]);
+	});
+
 	it('an overlapping lease saved by another admin meanwhile is caught in the transaction', async () => {
 		setup();
 		seedTenant('tenant-2');
