@@ -3,7 +3,7 @@ import { unflatten } from 'devalue';
 import * as q from './support';
 
 // Prints counts and field names only, never anyone's values.
-type U = Record<string, unknown> & { email?: string; emergencyContacts?: unknown[] };
+type U = Record<string, unknown> & { email: string; emergencyContacts?: unknown[] };
 type Node = { type?: string; data?: unknown[]; status?: number } | null;
 async function fetchData(req: APIRequestContext, url: string) {
 	const res = await req.get(url, { maxRedirects: 0 });
