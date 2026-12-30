@@ -29,7 +29,7 @@ The system SHALL show a "Finances" card linking to `/admin/finances` among the s
 - **THEN** a "Finances" card links to `/admin/finances`
 
 ### Requirement: Monthly recurring revenue
-The system SHALL show MRR as the sum of the full monthly rent of every lease in effect today in the business time zone, whether or not it has been paid. Late fees, deposits, and upcoming and ended leases are not part of it.
+The system SHALL show MRR as the sum of the full monthly rent of every lease in effect today in the business time zone, whether or not it has been paid. Late fees, deposits, transaction fees, and upcoming and ended leases are not part of it, and Stripe's fees are not taken off. The page SHALL label it as rent charged, before fees.
 
 #### Scenario: Current and upcoming leases
 - **WHEN** two current leases rent for $1,000 and $1,500 and a third for $900 starts next month
@@ -140,11 +140,19 @@ The system SHALL show the total owed on all leases and how much of it is overdue
 - **THEN** the page says nothing is owed
 
 ### Requirement: Per-property breakdown
-The system SHALL list every property with whether it is occupied (it has a lease in effect today), its monthly rent from current leases, the gross collected from its leases in the range, and what its leases owe now. The rows' gross SHALL add up to the page's gross.
+The system SHALL list every property with whether it is occupied (it has a lease in effect today), its monthly rent from current leases, the gross and net collected from its leases in the range, and what its leases owe now. The rows' gross and net SHALL add up to the page's gross and net.
 
 #### Scenario: Vacant property
 - **WHEN** a property has no current lease but collected $3,000.00 in the range
-- **THEN** it shows "Vacant", no monthly rent and $3,000.00 collected
+- **THEN** it shows "Vacant", no monthly rent and $3,000.00 gross collected
+
+#### Scenario: Net per property
+- **WHEN** a property's only payment in the range is $1,000 by card with a $30.00 transaction fee, and Stripe charged $30.17
+- **THEN** it shows $1,030.00 gross collected and $999.83 net collected
+
+#### Scenario: Unknown fee
+- **WHEN** a payment in the range has no known Stripe fee
+- **THEN** the properties list also says how many payments' fees its net does not include
 
 #### Scenario: Property no longer exists
 - **WHEN** a lease with income belongs to a property that was deleted

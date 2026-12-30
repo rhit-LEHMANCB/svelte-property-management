@@ -10,7 +10,7 @@ The app records every lease, payment, late fee and deposit, but the only way to 
   - MRR (the monthly rent of every lease in effect today), its change since last month, and its history from saved monthly snapshots.
   - Money collected per month by category (rent, late fees, deposit money kept, transaction fees), with gross and net of Stripe's actual fees.
   - What is owed and overdue, by lease, linking to each lease's payments.
-  - A per-property breakdown, occupancy, listed rent of vacant properties, and deposits held.
+  - A per-property breakdown with gross and net collected, occupancy, listed rent of vacant properties, and deposits held.
   - A range switch: last 12 months, this year, or an earlier year.
 - CSV download of the monthly totals for the selected range.
 - The actual Stripe fee of each online payment is looked up and stored, for new and past payments.

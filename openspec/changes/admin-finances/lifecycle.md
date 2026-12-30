@@ -17,7 +17,7 @@
 - **Collected by month:** chart and table of rent, late fees, deposit money kept and transaction fees paid by tenants. Gross is their sum; net is gross minus what Stripe actually charged.
 - **Stripe fees:** the actual fee of each online payment is looked up in Stripe and stored, for new and past payments.
 - **Outstanding:** total owed and how much is overdue, then each owing lease with its amount, oldest due date, days overdue and a link to its payments.
-- **Per property:** occupied or vacant, monthly rent, collected in the selected range, and owed now.
+- **Per property:** occupied or vacant, monthly rent, gross and net collected in the selected range, and owed now.
 - **Occupancy and deposits:** occupied vs vacant count, listed rent of vacant properties, total deposits held.
 - **Range:** last 12 months (default), this year, and each earlier year with data. It affects collected figures and history; MRR, owed, occupancy and deposits are always as of now.
 - **CSV:** one row per month of the selected range, with each category, gross, Stripe fees, net and MRR.
@@ -65,6 +65,7 @@ Made 2026-12-30: https://claude.ai/artifact/PHR5CEHddDhBVsEbxAYkoz (private). Re
 
 - Four tiles as of today, then a range row, two charts with tables, then Outstanding and Properties.
 - The collected chart has two parts (Rent, Other income); the table has every category.
+- Changed at Gate A on 2026-12-30, at the user's request: the MRR tile says "Rent charged, before fees", and Properties shows "Gross collected" and "Net collected" instead of "Collected".
 - Months without a known Stripe fee or MRR snapshot say so and never show zero.
 
 ## Preflight

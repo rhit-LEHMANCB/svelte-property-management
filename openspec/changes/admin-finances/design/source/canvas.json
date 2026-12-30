@@ -2,7 +2,7 @@
  "v": 3,
  "createdOnFiles": {
   "v": 1,
-  "at": "2026-12-30T05:30:12.261Z"
+  "at": "2026-12-30T05:36:40.527Z"
  },
  "title": "Admin finances page mockup",
  "launch": {
@@ -21,35 +21,35 @@
    "x": 1360,
    "y": 0,
    "w": 390,
-   "h": 4126,
+   "h": 4358,
    "title": "Finances: a year of data, phone"
   },
   "finances-gaps-desktop.dc.html": {
    "x": 1830,
    "y": 0,
    "w": 1280,
-   "h": 2730,
+   "h": 2750,
    "title": "Finances: just launched, with gaps, desktop"
   },
   "finances-gaps-phone.dc.html": {
    "x": 3190,
    "y": 0,
    "w": 390,
-   "h": 4386,
+   "h": 4618,
    "title": "Finances: just launched, with gaps, phone"
   },
   "finances-empty-desktop.dc.html": {
    "x": 3660,
    "y": 0,
    "w": 1280,
-   "h": 951,
+   "h": 971,
    "title": "Finances: nothing yet, desktop"
   },
   "finances-empty-phone.dc.html": {
    "x": 5020,
    "y": 0,
    "w": 390,
-   "h": 1089,
+   "h": 1109,
    "title": "Finances: nothing yet, phone"
   },
   "admin-home-desktop.dc.html": {

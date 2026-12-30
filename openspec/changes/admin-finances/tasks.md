@@ -17,7 +17,7 @@
 - [ ] 3.1 Move the undated-amount rule out of `buildHistory` into a shared helper; verify the existing payment history tests pass unchanged
 - [ ] 3.2 Add range parsing and the list of offered ranges; verify with unit tests, including January, an unknown range and years with data
 - [ ] 3.3 Add `buildFinanceReport` for collected, gross, net, unknown fees and undated amounts; verify with unit tests for every collected, deposit, gross/net and disclosure scenario, including a payment without `invoiceId`
-- [ ] 3.4 Add outstanding, per-property, occupancy and deposits held; verify with unit tests for every scenario, and that property rows add up to the total
+- [ ] 3.4 Add outstanding, per-property, occupancy and deposits held; verify with unit tests for every scenario, and that property rows add up to the total gross and net
 - [ ] 3.5 Add `loadFinanceReport`, leaving out and counting unreadable leases; verify with handler tests
 
 ## 4. Page and CSV
