@@ -87,7 +87,7 @@ test("payments page and its data hold no other person's email", async () => {
 	console.log('own emergency contact emails:', contacts.size);
 	const scan = (text: string) => {
 		const found = [...text.matchAll(/[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)].map(
-			(m) => m[0].replace('%40', '@').toLowerCase()
+			(m) => m[0].replaceAll('%40', '@').toLowerCase()
 		);
 		return {
 			own: found.filter((e) => e === own).length,
