@@ -168,6 +168,16 @@ describe('finances page', () => {
 		expect(text(card(doc, 'MRR'))).not.toContain('since');
 	});
 
+	it('Scenario: Some known in a month: the month says how many are missing', () => {
+		const some = show({
+			leases: [paid({ stripeFeeCents: 3017 }), { ...paid(), id: 'l2' }]
+		});
+		const missing = (doc: Doc) => text(card(doc, 'Collected by month').querySelector('tbody tr'));
+		expect(missing(some)).toContain('-$30.17 1 fee missing');
+		expect(missing(show())).not.toContain('missing');
+		expect(missing(show({ leases: [paid()] }))).not.toContain('missing');
+	});
+
 	it('says that what Stripe bills separately is not included', () => {
 		expect(text(card(show(), 'Collected by month'))).toContain(
 			'anything it bills separately, such as invoicing fees, is not included'

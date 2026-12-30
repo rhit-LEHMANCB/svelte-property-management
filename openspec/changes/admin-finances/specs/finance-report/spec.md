@@ -98,6 +98,10 @@ The system SHALL say how many online payments in the range have no known Stripe 
 - **WHEN** two card payments in the range have no known fee
 - **THEN** a notice says net does not yet include Stripe's fee for 2 payments
 
+#### Scenario: Some known in a month
+- **WHEN** a month has payments with a known fee and 4 without
+- **THEN** that month shows the known fees and says 4 are missing
+
 #### Scenario: Never available
 - **WHEN** Stripe does not have the invoice of a payment in the range, or none was recorded for it
 - **THEN** a notice says its fee is not available, and nothing says it is still to come
@@ -183,6 +187,10 @@ The system SHALL let an admin download the selected range as a CSV with one row 
 #### Scenario: Month without a snapshot
 - **WHEN** a month has no MRR snapshot
 - **THEN** its MRR cell is empty
+
+#### Scenario: Month without a known fee
+- **WHEN** a month has online payments and none of their Stripe fees is known
+- **THEN** its Stripe fees cell is empty rather than 0.00
 
 ### Requirement: Partial data is never silent
 The system SHALL still show the page when a lease's records cannot be read, and SHALL warn on the page how many leases were left out. The CSV SHALL NOT be produced from incomplete data.

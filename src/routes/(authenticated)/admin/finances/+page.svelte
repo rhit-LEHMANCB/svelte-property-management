@@ -167,7 +167,7 @@
 		{#if !anyCollected}
 			<p class="opacity-80">No money was collected in this range.</p>
 		{:else}
-			<dl class="flex flex-wrap gap-x-10 gap-y-3">
+			<dl class="flex flex-wrap gap-x-4 gap-y-3 sm:gap-x-10">
 				{@render amount('Gross', formatCents(total.grossCents))}
 				{@render amount('Stripe fees', stripeFees(total))}
 				{@render amount('Net', formatCents(total.netCents))}
@@ -216,7 +216,12 @@
 						<td class="text-right">{formatCents(m.depositsKeptCents)}</td>
 						<td class="text-right">{formatCents(m.tenantFeesCents)}</td>
 						<td class="text-right">{formatCents(m.grossCents)}</td>
-						<td class="text-right">{stripeFees(m)}</td>
+						<td class="text-right">
+							{stripeFees(m)}
+							{#if m.unknownFees > 0 && m.knownFees > 0}
+								<span class="block text-xs opacity-80">{count(m.unknownFees, 'fee')} missing</span>
+							{/if}
+						</td>
 						<td class="text-right">{formatCents(m.netCents)}</td>
 					{/snippet}
 					<tbody class="tabular-nums">
@@ -264,6 +269,16 @@
 					values: m.mrrCents === null ? null : [m.mrrCents]
 				}))}
 			/>
+		{/if}
+		{#if anyMrr || report.mrr.historyFrom}
+			<p class="text-sm opacity-80">
+				{report.mrr.historyFrom
+					? `History starts in ${longMonth(report.mrr.historyFrom)}, the first month saved.`
+					: "History starts with the first month saved, after the next daily run; until then only today's MRR is shown."}
+				A dash means the month was not recorded.
+			</p>
+		{/if}
+		{#if anyMrr}
 			<details>
 				<summary class="anchor w-fit">Show as a table</summary>
 				<div class="table-wrap mt-2">
@@ -285,14 +300,6 @@
 					</table>
 				</div>
 			</details>
-		{/if}
-		{#if anyMrr || report.mrr.historyFrom}
-			<p class="text-sm opacity-80">
-				{report.mrr.historyFrom
-					? `History starts in ${longMonth(report.mrr.historyFrom)}, the first month saved.`
-					: 'History starts with the first month saved, after the next daily run.'} A dash means the month
-				was not recorded.
-			</p>
 		{/if}
 	</Card>
 

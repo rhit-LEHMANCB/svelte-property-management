@@ -222,13 +222,14 @@ describe('Deposits are not income', () => {
 	});
 });
 
-describe('Gross, net and unknown fees', () => {
-	const card = (id: string, invoice: object = {}, on = '2026-12-02') =>
-		entry({
-			rent: [{ month: '2026-12', amount: 1000, on, fee: 30, invoiceId: id }],
-			invoices: { [id]: { recordedAt: at(on), ...invoice } }
-		});
+/** A card payment of $1,000 with a $30 transaction fee. */
+const card = (id: string, invoice: object = {}, on = '2026-12-02') =>
+	entry({
+		rent: [{ month: '2026-12', amount: 1000, on, fee: 30, invoiceId: id }],
+		invoices: { [id]: { recordedAt: at(on), ...invoice } }
+	});
 
+describe('Gross, net and unknown fees', () => {
 	it('Scenario: Card payment', () => {
 		expect(month(report([card('in_1', { stripeFeeCents: 3017 })]), '2026-12')).toMatchObject({
 			grossCents: 103000,
@@ -467,6 +468,14 @@ describe('Occupancy, deposits and empty data', () => {
 });
 
 describe('CSV of monthly totals', () => {
+	it('Scenario: Month without a known fee: the CSV leaves its Stripe fees empty', () => {
+		const december = (entries: FinanceLease[]) =>
+			financeCsv(report(entries)).trimEnd().split('\r\n').at(-1)!.split(',').slice(-3);
+		expect(december([card('in_1')])).toEqual(['', '1030.00', '1']);
+		const some = [card('in_1'), { ...card('in_2', { stripeFeeCents: 3017 }), id: 'l2' }];
+		expect(december(some)).toEqual(['30.17', '2029.83', '1']);
+	});
+
 	it('Scenarios: Download, and Month without a snapshot', () => {
 		const r = report(
 			[

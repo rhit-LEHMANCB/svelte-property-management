@@ -435,7 +435,8 @@ export function financeCsv(report: FinanceReport): string {
 		dollars(m.depositsKeptCents),
 		dollars(m.tenantFeesCents),
 		dollars(m.grossCents),
-		dollars(m.stripeFeesCents),
+		// Empty when none of them is known, as 0.00 would read as no fees.
+		m.unknownFees > 0 && m.knownFees === 0 ? '' : dollars(m.stripeFeesCents),
 		dollars(m.netCents),
 		String(m.unknownFees)
 	]);

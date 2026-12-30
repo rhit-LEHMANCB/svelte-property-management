@@ -74,6 +74,8 @@ Deliberate deviations from the mockup, all from review:
 - "Other income" is striped in the chart and its legend, so it is not told apart by color alone.
 - Fees that Stripe does not have say "Not available" instead of "Not known yet", with their own notice.
 - The note under the monthly table adds that what Stripe bills separately, such as invoicing fees, is not included.
+- A month where only some Stripe fees are known says how many are missing (from QA cycle 1).
+- The notice about fees to come follows the spec's wording ("will be lower once they are known"), not the mockup's.
 - The note under Properties says net does not include the fee "for N payments", without "yet".
 
 ## Preflight
