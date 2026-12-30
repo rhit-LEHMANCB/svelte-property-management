@@ -1,9 +1,10 @@
 # Lifecycle: admin-finances
 
 - Branch: `feat/admin-finances`
-- Stage: 5 Ship to develop
-- Review round: 2 of 5 (exit: no blockers or majors)
-- QA cycle: 0 of 3
+- Stage: 6 QA on the dev site
+- Review round: 3 of 5 (exit: no blockers or majors)
+- QA cycle: 1 of 3
+- PR into `develop`: #222, merged 2026-12-30 as `437b2e9`, all checks green
 - Started: 2026-12-30
 
 ## Interview summary
@@ -69,6 +70,14 @@ Made 2026-12-30: https://claude.ai/artifact/PHR5CEHddDhBVsEbxAYkoz (private). Re
 - Changed at Gate A on 2026-12-30, at the user's request: the MRR tile says "Rent charged, before fees", and Properties shows "Gross collected" and "Net collected" instead of "Collected".
 - Months without a known Stripe fee or MRR snapshot say so and never show zero.
 
+Deliberate deviations from the mockup, all from review:
+- "Other income" is striped in the chart and its legend, so it is not told apart by color alone.
+- Fees that Stripe does not have say "Not available" instead of "Not known yet", with their own notice.
+- The note under the monthly table adds that what Stripe bills separately, such as invoicing fees, is not included.
+- A month where only some Stripe fees are known says how many are missing (from QA cycle 1).
+- The notice about fees to come follows the spec's wording ("will be lower once they are known"), not the mockup's.
+- The note under Properties says net does not include the fee "for N payments", without "yet".
+
 ## Preflight
 
 Checked 2026-12-30. GitHub backend: `gh`.
@@ -91,15 +100,18 @@ Checked 2026-12-30. GitHub backend: `gh`.
 ## Review rounds
 - Round 1 (2026-12-30): 0 blockers, 1 major, 6 minors, 1 nit. All 8 addressed. Major: no test for a bank payment that settles the next month; added. Partly rejected: the job's fee warning keeps its count, because the design asks for one, so a changed count can email admins again within the week; Stripe's own wording was removed from it and is only logged.
 - Round 2 (2026-12-30): 0 blockers, 0 majors, 6 minors, 2 nits. All 8 fixed. This also settles the round 1 rejection: the warning keeps its count, and a different count no longer emails admins again. Specs updated with the fixes: fees that will never be known are worded separately, an unusable lease is named in the snapshot error, and fee lookups stop after 20 seconds.
+- Round 3 (2026-12-30), the fixes from QA cycle 1 only: 0 blockers, 0 majors, 1 minor, 1 nit. Both fixed.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
 
 - Three existing e2e tests that press a key right after a menu or dialog opens fail most of the time on a Windows machine: "Escape dismisses a dialog without confirming" (`app-platform.spec.ts`), "Menu by keyboard" and "Menu state is exposed, and Escape returns focus" (`ui-accessibility.spec.ts`). Plain `develop` fails them the same way (15 of 18 repeats, 2026-12-30), and CI passes. Not caused by this change; the cause is not known.
 - `npm run check:server` fails on Windows because of how it builds its path. It passes with the path corrected.
+- The search boxes of the shared `DataList` show two clear buttons (seen on Finances and Users).
+- The 401 page a tenant gets on an admin address is unstyled text.
 
 ## QA report
-(filled in stage 6; link to the QA evidence branch)
+Cycle 1 (2026-12-30, commit `437b2e9`): no failing scenarios; everything that needs the daily job was not covered. A test card payment showed Stripe's real fee, so the dev key can read fees (the preflight gap is closed for dev). Fixed after it: "Show as a table" moved below the note and the totals fit one line on phones, as in the mockup; a month missing some fees says so; the CSV leaves unknown fees empty; the MRR note explains today's bar. The search, sort and paging controls it listed as a deviation are in `design-notes.md` as left out of the drawing.
 
 ## Verification checklist for the human
 (filled in stage 7)

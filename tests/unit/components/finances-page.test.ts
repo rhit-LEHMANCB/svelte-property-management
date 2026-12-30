@@ -164,8 +164,20 @@ describe('finances page', () => {
 
 	it('Scenario: Before the first snapshot: says when history starts, and shows no change', () => {
 		const doc = show({ snapshots: {} });
-		expect(text(card(doc, 'MRR by month'))).toContain('History starts with the first month saved');
+		expect(text(card(doc, 'MRR by month'))).toContain(
+			"History starts with the first month saved, after the next daily run; until then only today's MRR is shown."
+		);
 		expect(text(card(doc, 'MRR'))).not.toContain('since');
+	});
+
+	it('Scenario: Some known in a month: the month says how many are missing', () => {
+		const some = show({
+			leases: [paid({ stripeFeeCents: 3017 }), { ...paid(), id: 'l2' }]
+		});
+		const missing = (doc: Doc) => text(card(doc, 'Collected by month').querySelector('tbody tr'));
+		expect(missing(some)).toContain('-$30.17 1 fee missing');
+		expect(missing(show())).not.toContain('missing');
+		expect(missing(show({ leases: [paid()] }))).not.toContain('missing');
 	});
 
 	it('says that what Stripe bills separately is not included', () => {
