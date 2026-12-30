@@ -4,6 +4,7 @@ import { getUserDataOrError, getUserIdOrError } from '$lib/server/authHelpers';
 import { leaseBilling, loadTenantLeases } from '$lib/server/leases';
 import { loadLeaseLedger } from '$lib/server/balance';
 import { businessToday } from '$lib/server/leaseDates';
+import { storedContacts } from '$lib/emergencyContacts';
 import { insuranceStatus, openRequestCount, tenantLeaseSummaries } from '$lib/server/tenantSummary';
 
 export const load = (async ({ locals, parent }) => {
@@ -52,7 +53,11 @@ export const load = (async ({ locals, parent }) => {
 		),
 		openRequests,
 		hasProperty: !!userProperty,
-		insurance: insuranceStatus(userData.insurance, today)
+		insurance: insuranceStatus(userData.insurance, today),
+		emergencyContacts: storedContacts(userData.emergencyContacts).map(({ name, relationship }) => ({
+			name,
+			relationship
+		}))
 	};
 	return {
 		summary,
