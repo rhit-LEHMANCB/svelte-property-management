@@ -13,6 +13,7 @@ import { chargeId, type ChargeRecord } from '$lib/server/autopay';
 import { declineReason, failPendingCharge } from '$lib/server/autopayCharge';
 import { chargesRef } from '$lib/server/autopayStore';
 import { writePayment } from '$lib/server/recordPayment';
+import { storeStripeFee } from '$lib/server/stripeFees';
 import type { OnlineMethod } from '$lib/paymentTypes';
 import {
 	bankPaymentRefOf,
@@ -42,6 +43,22 @@ async function failureReason(invoiceId: string | undefined) {
 		return declineReason(await stripe.invoices.retrieve(invoiceId, { expand: ['payment_intent'] }));
 	} catch {
 		return 'The payment did not go through';
+	}
+}
+
+/**
+ * Keeps what Stripe charged for a payment that was just recorded. The payment is safe already, so a
+ * failure is only logged; the daily job asks again.
+ */
+async function keepStripeFee(leaseId: string, invoiceId: string) {
+	try {
+		await storeStripeFee(
+			adminDB.collection('leases').doc(leaseId).collection('recorded_invoices').doc(invoiceId)
+		);
+	} catch (err) {
+		console.warn(
+			`Could not look up the Stripe fee of invoice ${invoiceId}: ${err instanceof Error ? err.message : err}`
+		);
 	}
 }
 
@@ -277,6 +294,8 @@ export const POST: RequestHandler = async ({ request }) => {
 					throw new Error('The lease for this invoice does not exist');
 				} else if (outcome === 'already-recorded') {
 					console.log('Invoice already recorded; ignoring redelivery');
+				} else if (invoice.id) {
+					await keepStripeFee(leaseId, invoice.id);
 				}
 			} catch (err) {
 				console.log(err instanceof Error ? err.message : err);

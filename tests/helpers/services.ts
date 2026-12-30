@@ -147,7 +147,14 @@ function reset() {
 	stripe.invoices.voidInvoice
 		.mockReset()
 		.mockImplementation(async (id: string) => ({ id, status: 'void' }));
-	stripe.invoices.retrieve.mockReset().mockRejectedValue(new Error('No such invoice'));
+	// Fee lookups are answered; any other retrieval has to be set up by the test.
+	stripe.invoices.retrieve
+		.mockReset()
+		.mockImplementation(async (id: string, params?: { expand?: string[] }) => {
+			if (!params?.expand?.includes('charge.balance_transaction'))
+				throw new Error('No such invoice');
+			return { id, status: 'paid', charge: { balance_transaction: { fee: 59 } } };
+		});
 	stripe.invoices.del.mockReset().mockResolvedValue({ deleted: true });
 	stripe.paymentIntents.retrieve.mockReset().mockRejectedValue(new Error('No such payment intent'));
 	stripe.billingPortal.sessions.create

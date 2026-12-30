@@ -35,11 +35,15 @@ The system SHALL show a user's policy on the Insurance tab of the admin user inf
 - **THEN** the tab shows "No insurance info"
 
 ### Requirement: Missing-insurance flag
-The system SHALL badge tenants who have no insurance on file in the admin user list.
+The system SHALL badge tenants who are on a current lease and have no insurance on file in the admin user list.
 
 #### Scenario: Tenant without policy
-- **WHEN** an admin views the user list and a user with `permissions == "user"` has no `insurance`
-- **THEN** a warning badge appears on their avatar
+- **WHEN** an admin views the user list and a user with `permissions == "user"` who is on a current lease has no `insurance`
+- **THEN** a warning badge appears on their avatar with the text "No insurance on file"
+
+#### Scenario: Tenant not on a current lease
+- **WHEN** a tenant has no `insurance` and no lease, or only ended or upcoming leases
+- **THEN** no insurance badge or text appears for them
 
 ## Known Gaps
 - There is no expiry reminder or notification.

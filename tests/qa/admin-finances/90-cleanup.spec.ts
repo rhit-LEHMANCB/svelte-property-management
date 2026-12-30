@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+import * as q from './support';
+
+test.describe.configure({ timeout: 170_000 });
+
+// Only lease d has payments, so it and its property cannot be deleted; everything else is.
+test('cleanup', async ({ page }) => {
+	await q.signInAs(page, 'admin');
+	const s = q.state();
+	const { d } = s.leases;
+	const corrected = await q.settle(page, d, 1200, []);
+	console.log('settlement correction', corrected.status());
+	for (const [k, id] of Object.entries(q.payments())) {
+		if (k === 'voided') continue;
+		const r = await q.voidPayment(page, d, id);
+		console.log('void', k, r.status(), r.ok() ? '' : await r.text());
+	}
+	for (const k of ['f1', 'f2', 'e', 'b1', 'b2', 'o']) {
+		const r = await page.request.delete(`/api/lease/${s.leases[k].lid}`);
+		console.log('delete lease', k, s.leases[k].lid, r.status(), r.ok() ? '' : await r.text());
+	}
+	for (const k of ['occ', 'two']) {
+		const r = await page.request.delete(`/api/property/${s.props[k]}`);
+		console.log('delete property', k, r.status(), r.ok() ? '' : await r.text());
+	}
+});
+
+async function save(page: import('@playwright/test').Page) {
+	await page.getByRole('button', { name: 'Save lease' }).click();
+	const anyway = page.getByRole('button', { name: 'Save anyway' });
+	await Promise.race([
+		page.waitForTimeout(8000),
+		anyway
+			.waitFor({ timeout: 8000 })
+			.then(() => anyway.click())
+			.catch(() => {})
+	]);
+	await page.waitForTimeout(3000);
+	console.log(
+		'after save',
+		new URL(page.url()).search,
+		(await page.getByRole('alert').allInnerTexts()).join(' ').replace(/\S+@\S+/g, '***')
+	);
+}
+
+test('shrink the leftover lease', async ({ page }) => {
+	await q.signInAs(page, 'admin');
+	const { d } = q.state().leases;
+	await q.go(page, `/admin/properties/${d.pid}/leases/${d.lid}`);
+	await page.getByLabel('Monthly rent').fill('1');
+	await page.getByLabel(/^End date/).fill('2026-01-31');
+	await page.getByLabel(/^Security deposit/).fill('');
+	await page.getByLabel(/^Deposit due/).fill('');
+	await page.getByLabel(/^Late fee/).fill('0');
+	await save(page);
+});
+
+test('delete unused qa accounts and check what is left', async ({ page }) => {
+	await q.signInAs(page, 'admin');
+	for (const n of ['s2', 's3', 's4', 's5']) {
+		await q.go(page, '/admin/users');
+		await page.getByPlaceholder('Search users').fill(q.sink(n));
+		const menu = page.getByRole('button', { name: /^Actions for/ });
+		await expect(menu).toHaveCount(1);
+		await menu.click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		await page
+			.getByRole('button', { name: /confirm|delete|yes/i })
+			.last()
+			.click();
+		await expect(page.getByText('User Successfully Removed')).toBeVisible();
+		console.log('deleted account', n);
+	}
+	const f = await q.figures(page);
+	console.log(
+		f.tiles,
+		f.ranges,
+		f.months.Total,
+		f.collected,
+		f.props.filter((r) => r[0].startsWith(q.tag())),
+		f.owing.filter((r) => r[0].includes('qa-fin'))
+	);
+	await expect(page.getByText('could not be read')).toHaveCount(0);
+});

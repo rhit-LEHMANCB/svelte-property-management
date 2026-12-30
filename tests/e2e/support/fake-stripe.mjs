@@ -24,6 +24,8 @@
 //                                       or an unpaid (processing) bank payment for a payment session
 //   POST   /__setup/method        {type: 'card' | 'us_bank_account'}: what the next setups save
 //   POST   /v1/invoices, /v1/invoiceitems, /v1/invoices/<id>/finalize|pay|void, GET/DELETE /v1/invoices/<id>
+//          (GET with charge.balance_transaction expanded also answers with the Stripe fee; an id like
+//          in_fee_3017_x is a paid invoice with a fee of 3017 cents)
 //   POST   /__pay/mode            {mode: 'succeed' | 'processing' | 'decline'}: how invoices pay
 //   GET    /__invoices            the invoices made so far, with their items
 import http from 'node:http';
@@ -188,13 +190,30 @@ const server = http.createServer(async (req, res) => {
 	}
 	const invoiceAction = /^\/v1\/invoices\/([^/]+)(?:\/(finalize|pay|void))?$/.exec(pathname);
 	if (invoiceAction) {
-		const invoice = invoices.get(invoiceAction[1]);
+		const feeInId = /^in_fee_(\d+)_/.exec(invoiceAction[1]);
+		const invoice =
+			invoices.get(invoiceAction[1]) ??
+			(feeInId ? { id: invoiceAction[1], object: 'invoice', status: 'paid' } : undefined);
 		if (!invoice)
 			return send(res, 404, {
-				error: { type: 'invalid_request_error', message: 'No such invoice' }
+				error: {
+					type: 'invalid_request_error',
+					code: 'resource_missing',
+					message: 'No such invoice'
+				}
 			});
 		const action = invoiceAction[2];
-		if (req.method === 'GET' && !action) return send(res, 200, invoice);
+		if (req.method === 'GET' && !action) {
+			const wantsFee = decodeURIComponent(req.url).includes('charge.balance_transaction');
+			if (!wantsFee || invoice.status !== 'paid') return send(res, 200, invoice);
+			const balance_transaction = {
+				id: `txn_${invoice.id}`,
+				object: 'balance_transaction',
+				fee: feeInId ? Number(feeInId[1]) : 59
+			};
+			const charge = { id: `ch_${invoice.id}`, object: 'charge', balance_transaction };
+			return send(res, 200, { ...invoice, charge });
+		}
 		if (req.method === 'DELETE' && !action) {
 			invoices.delete(invoice.id);
 			return send(res, 200, { id: invoice.id, deleted: true });

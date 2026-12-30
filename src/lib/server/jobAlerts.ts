@@ -30,8 +30,15 @@ const MAX_UNSENT = 200;
 
 const alertsRef = () => adminDB.collection('_jobs').doc('daily-alerts');
 
+/** The same fault with another number of payments is still the same problem, not a new one. */
+const withoutCount = (problem: string) => problem.replace(/\b\d+ payments?\b/, 'payments');
+const isSame = (a: string, b: string) => withoutCount(a) === withoutCount(b);
+
 const keyOf = (email: string, problem: string) =>
-	createHash('sha256').update(`${email}\n${problem}`).digest('hex').slice(0, 32);
+	createHash('sha256')
+		.update(`${email}\n${withoutCount(problem)}`)
+		.digest('hex')
+		.slice(0, 32);
 
 /**
  * Emails each admin the problems they were not emailed recently, and returns how many different
@@ -75,7 +82,7 @@ export async function reportJobProblems(run: {
 			await save([
 				// One entry per problem, with the last day it came up.
 				...kept.filter(
-					(u) => u.email !== null || !current.some(([problem]) => problem === u.problem)
+					(u) => u.email !== null || !current.some(([problem]) => isSame(problem, u.problem))
 				),
 				...current.map(([problem, repeatDays]) => ({
 					email: null,
@@ -102,12 +109,12 @@ export async function reportJobProblems(run: {
 				])
 			];
 			const earlier = kept
-				.filter((u) => (u.email ?? email) === email && !current.includes(u.problem))
+				.filter((u) => (u.email ?? email) === email && !current.some((p) => isSame(p, u.problem)))
 				// Kept while nobody could be looked up: this admin may have been emailed it shortly before.
 				.filter(
 					(u) => u.email !== null || isDue(u.problem, u.repeatDays ?? WARNING_REPEAT_DAYS, u.date)
 				)
-				.filter((u, i, all) => all.findIndex((other) => other.problem === u.problem) === i)
+				.filter((u, i, all) => all.findIndex((other) => isSame(other.problem, u.problem)) === i)
 				.map((u) => ({ ...u, email }));
 			if (current.length + earlier.length === 0) continue;
 			const problems = [
