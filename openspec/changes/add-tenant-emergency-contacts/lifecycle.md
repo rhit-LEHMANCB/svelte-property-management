@@ -54,7 +54,23 @@ Accepted preflight gaps: none
 2026-12-29. Design: https://claude.ai/artifact/TJbThxiwHmUSQLqdRU4D14 (private). 8 screens at desktop and phone width, images in `design/`. Decisions are in `design-notes.md`.
 
 ## Preflight
-(table of checks and results, from stage 2)
+2026-12-29, on the code before this change. GitHub backend: `gh`.
+
+| Check | Result |
+| --- | --- |
+| `gh` login with `repo` and `workflow` | pass |
+| Commit and push | pass (branch pushed) |
+| Dev deploy on `develop` | pass (last 3 runs) |
+| Dev site | responds (200) |
+| Playwright, Chromium, Java 21 | pass |
+| QA credentials in `.env.qa` | all 4 set, no stray spaces, untracked; sign-in not tried |
+| ESLint, type check, `npm test`, build | pass |
+| `npm run test:e2e` | pass (212) |
+| Prettier | pass with `--end-of-line auto`; plain `npm run lint` fails here because Windows checks files out with CRLF |
+| `npm run check:server` | cannot run on Windows (the script builds a `C:\\C:\\` path); runs in the PR check |
+| Secrets and variables for this change | none needed |
+
+Local setup: this worktree's ignored `.env` is a copy of the main checkout's (dev project) with a throwaway `JOBS_SECRET` added. On Windows, run QA with `npx playwright test --project=qa`.
 
 ## Review rounds
 (none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
