@@ -10,13 +10,13 @@ test.beforeEach(async ({ page }) => {
 	page.on('pageerror', (e) => consoleErrors.push(`PAGEERROR ${e.message.slice(0, 200)}`));
 	await q.signInAs(page, 'tenant');
 	await q.go(page, '/profile');
-	await expect(q.f(page, 'name')).toHaveValue('');
+	expect(await q.values(page)).toEqual(q.C1);
 });
 test.afterAll(() => console.log('CONSOLE', JSON.stringify(consoleErrors)));
 
 async function nothingStored(page: Page) {
 	await q.go(page, '/profile');
-	expect(Object.values(await q.values(page)).join('')).toBe('');
+	expect(await q.values(page)).toEqual(q.C1);
 }
 async function refused(
 	page: Page,
@@ -26,7 +26,8 @@ async function refused(
 	slug?: string
 ) {
 	await q.go(page, '/profile');
-	await q.fillContacts(page, data);
+	// every first-contact field is set, so an omitted one is really empty
+	await q.fillContacts(page, { name: '', relationship: '', phoneNumber: '', email: '', ...data });
 	const res = await q.submit(page);
 	const e = await q.errors(page);
 	console.log(
@@ -100,39 +101,13 @@ test('probe: design errors state', async ({ page }) => {
 		email: 'qa-maria@example.com',
 		secondName: 'qa-Dev Patel'
 	};
-	await q.fillContacts(page, data);
+	await q.fillContacts(page, { phoneNumber: '', ...data });
 	await q.saveBtn(page).click();
-	await page.waitForTimeout(800);
+	await page.waitForTimeout(1500);
+	console.log('errors', JSON.stringify(await q.errors(page)));
 	const focused = await page.evaluate(() => document.activeElement?.getAttribute('name'));
 	console.log('focus after refused save:', focused);
 	await q.design(page, 'profile-errors');
-});
-test('emergency-contacts: Save fails (simulated in the browser)', async ({ page }) => {
-	let hits = 0;
-	await page.route('**/profile?/emergency', (r) => {
-		hits++;
-		return r.fulfill({
-			status: 500,
-			contentType: 'application/json',
-			body: JSON.stringify({ type: 'error', error: { message: 'qa simulated' } })
-		});
-	});
-	await q.fillContacts(page, ok);
-	await q.saveBtn(page).click();
-	await page.waitForTimeout(1500);
-	console.log(
-		'hits',
-		hits,
-		'url',
-		page.url(),
-		(await q.card(page).count())
-			? await q.card(page).innerText()
-			: (await page.locator('body').innerText()).slice(0, 300)
-	);
-	console.log(JSON.stringify(await q.values(page)));
-	await q.shot(page, 'emergency-contacts-save-fails', false);
-	await page.unroute('**/profile?/emergency');
-	await nothingStored(page);
 });
 test('probe: invalid data straight to the action', async ({ page, baseURL }) => {
 	for (const [label, data] of [

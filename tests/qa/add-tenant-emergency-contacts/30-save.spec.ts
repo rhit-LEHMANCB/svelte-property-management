@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import * as q from './support';
 
-test.describe.configure({ mode: 'serial', timeout: 90_000 });
+// The QA tenant starts each test with exactly q.C1 and is put back to it at the end.
+test.describe.configure({ mode: 'default', timeout: 120_000 });
 const consoleErrors: string[] = [];
 test.beforeEach(async ({ page }) => {
 	page.on(
@@ -11,19 +12,11 @@ test.beforeEach(async ({ page }) => {
 	page.on('pageerror', (e) => consoleErrors.push(`PAGEERROR ${e.message.slice(0, 200)}`));
 });
 test.afterAll(() => console.log('CONSOLE', JSON.stringify(consoleErrors)));
-const C1 = {
-	name: 'qa-contact',
-	relationship: 'qa-mother',
-	phoneNumber: '(555) 555-0101',
-	email: 'qa1@example.com'
-};
-const C2 = {
-	secondName: 'qa-second',
-	secondRelationship: 'qa-friend',
-	secondPhoneNumber: '(555) 555-0102',
-	secondEmail: ''
-};
-const blank2 = { secondName: '', secondRelationship: '', secondPhoneNumber: '', secondEmail: '' };
+test.afterEach(async ({ page, baseURL }) => {
+	await q.signInAs(page, 'tenant').catch(() => {});
+	await q.post(page, q.C1, baseURL!);
+});
+
 const profile = async (page: Page) => {
 	await q.signInAs(page, 'tenant');
 	await q.go(page, '/profile');
@@ -43,78 +36,62 @@ const saved = async (page: Page) => {
 	await expect(q.toast(page)).toBeVisible();
 	return r;
 };
+const SECOND = {
+	secondName: 'qa-second',
+	secondRelationship: 'qa-friend',
+	secondPhoneNumber: '(555) 555-0102',
+	secondEmail: ''
+};
 
 test('emergency-contacts: One contact + Saving emergency contacts', async ({ page }) => {
 	await profile(page);
 	const before = await contactInfo(page);
 	const hosts = new Set<string>();
-	page.on('request', (r) => hosts.add(new URL(r.url()).host));
-	await q.fillContacts(page, {
-		name: C1.name,
-		relationship: C1.relationship,
-		phoneNumber: '5555550101'
-	});
+	page.on('request', (r) => hosts.add(`${r.method()} ${new URL(r.url()).host}`));
+	await q.fillContacts(page, { name: 'qa-one', relationship: 'qa-aunt', email: '' });
 	await saved(page);
 	await q.shot(page, 'emergency-contacts-one-contact', false);
-	console.log('browser hosts during save', [...hosts]);
-	expect(await stored(page)).toEqual({ ...C1, email: '' });
+	console.log('browser requests during save', [...hosts]);
+	expect(await stored(page)).toEqual({
+		name: 'qa-one',
+		relationship: 'qa-aunt',
+		phoneNumber: '(555) 555-0101',
+		email: ''
+	});
 	expect(await contactInfo(page)).toEqual(before);
 	await q.shot(page, 'emergency-contacts-saving-emergency-contacts');
 });
 
-test('emergency-contacts: Blank second contact (keyboard, tabbing through empty phone)', async ({
-	page
-}) => {
+test('emergency-contacts: Blank second contact (keyboard)', async ({ page }) => {
 	await profile(page);
 	await q.f(page, 'relationship').fill('qa-blank-second');
 	await q.addSecond(page).focus();
 	await page.keyboard.press('Enter');
 	await expect(q.f(page, 'secondName')).toBeFocused();
-	console.log('focus after add: secondName');
 	await page.keyboard.press('Tab');
 	await page.keyboard.press('Tab');
 	await expect(q.f(page, 'secondPhoneNumber')).toBeFocused();
-	console.log(
-		'second phone while focused:',
-		JSON.stringify(await q.f(page, 'secondPhoneNumber').inputValue())
-	);
 	await page.keyboard.press('Tab');
-	console.log(
-		'second phone after blur:',
-		JSON.stringify(await q.f(page, 'secondPhoneNumber').inputValue())
-	);
+	await expect(q.f(page, 'secondPhoneNumber')).toHaveValue('');
 	await page.keyboard.press('Tab');
 	await expect(q.saveBtn(page)).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(q.toast(page)).toBeVisible();
 	await q.shot(page, 'emergency-contacts-blank-second-contact');
-	const v = await stored(page);
-	console.log('after blank second', JSON.stringify(v));
-	expect(v).toEqual({ ...C1, relationship: 'qa-blank-second', email: '' });
-});
-
-test('probe: Enter key with focus in the empty second phone', async ({ page }) => {
-	await profile(page);
-	await q.addSecond(page).click();
-	await q.f(page, 'secondPhoneNumber').focus();
-	await page.keyboard.press('Enter');
-	await page.waitForTimeout(2000);
-	console.log(
-		'enter in empty phone: errors',
-		JSON.stringify(await q.errors(page)),
-		'toast',
-		await q.toast(page).count(),
-		'second fields shown',
-		await q.f(page, 'secondPhoneNumber').count()
-	);
+	expect(await stored(page)).toEqual({ ...q.C1, relationship: 'qa-blank-second' });
 });
 
 test('emergency-contacts: Change a contact', async ({ page }) => {
 	await profile(page);
-	await q.f(page, 'relationship').fill(C1.relationship);
-	await q.f(page, 'email').fill(C1.email);
+	const next = {
+		name: 'qa-changed',
+		relationship: 'qa-uncle',
+		phoneNumber: '(555) 555-0109',
+		email: 'qa9@example.com'
+	};
+	await q.fillContacts(page, next);
 	await saved(page);
-	expect(await stored(page)).toEqual(C1);
+	expect(await stored(page)).toEqual(next);
 	await q.shot(page, 'emergency-contacts-change-a-contact');
 });
 
@@ -123,12 +100,12 @@ test('emergency-contacts: Surrounding spaces', async ({ page, baseURL }) => {
 	await q.fillContacts(page, {
 		name: '  qa-contact  ',
 		relationship: '  qa-spaced  ',
+		phoneNumber: '  5555550101  ',
 		email: '  qa1@example.com  '
 	});
 	await saved(page);
-	expect(await stored(page)).toEqual({ ...C1, relationship: 'qa-spaced' });
+	expect(await stored(page)).toEqual({ ...q.C1, relationship: 'qa-spaced' });
 	await q.shot(page, 'emergency-contacts-surrounding-spaces');
-	// and without the browser's own handling
 	const r = await q.post(
 		page,
 		{
@@ -142,129 +119,249 @@ test('emergency-contacts: Surrounding spaces', async ({ page, baseURL }) => {
 		baseURL!
 	);
 	console.log('post with spaces', r.status, r.body.slice(0, 80));
-	expect(await stored(page)).toEqual({ ...C1, relationship: 'qa-posted' });
+	expect(await stored(page)).toEqual({ ...q.C1, relationship: 'qa-posted' });
+});
+
+test('emergency-contacts: Country code (typed, pasted, stored)', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await profile(page);
+	const clear = async (name: string) => {
+		await q.f(page, name).click();
+		await page.keyboard.press('Control+a');
+		await page.keyboard.press('Delete');
+	};
+	const paste = async (name: string, text: string) => {
+		await clear(name);
+		await page.evaluate((c) => navigator.clipboard.writeText(c), text);
+		await page.keyboard.press('Control+v');
+	};
+	await q.addSecond(page).click();
+	await q.f(page, 'secondName').fill('qa-second');
+	await q.f(page, 'secondRelationship').fill('qa-friend');
+	// typed +1 on the first, pasted 1- on the second
+	await clear('phoneNumber');
+	await q.f(page, 'phoneNumber').pressSequentially('+1 555 555 0187');
+	await paste('secondPhoneNumber', '1-555-555-0188');
+	await q.shotEl(page, q.card(page), 'emergency-contacts-country-code');
+	await q.go(page, '/profile'); // screenshot may mask the DOM; redo on a clean page
+	await q.addSecond(page).click();
+	await q.f(page, 'secondName').fill('qa-second');
+	await q.f(page, 'secondRelationship').fill('qa-friend');
+	await clear('phoneNumber');
+	await q.f(page, 'phoneNumber').pressSequentially('+1 555 555 0187');
+	await paste('secondPhoneNumber', '1-555-555-0188');
+	await saved(page);
+	let v = await stored(page);
+	expect([v.phoneNumber, v.secondPhoneNumber]).toEqual(['(555) 555-0187', '(555) 555-0188']);
+	// pasted +1 on the first, typed leading 1 on the second
+	await paste('phoneNumber', '+1 555 555 0185');
+	await clear('secondPhoneNumber');
+	await q.f(page, 'secondPhoneNumber').pressSequentially('15555550186');
+	await saved(page);
+	v = await stored(page);
+	expect([v.phoneNumber, v.secondPhoneNumber]).toEqual(['(555) 555-0185', '(555) 555-0186']);
+	await q.shot(page, 'emergency-contacts-country-code-stored');
 });
 
 test('emergency-contacts: Two contacts', async ({ page }) => {
 	await profile(page);
-	await q.f(page, 'relationship').fill(C1.relationship);
 	await q.fillContacts(page, {
-		secondName: C2.secondName,
-		secondRelationship: C2.secondRelationship,
+		secondName: SECOND.secondName,
+		secondRelationship: SECOND.secondRelationship,
 		secondPhoneNumber: '5555550102'
 	});
 	await saved(page);
 	await q.shot(page, 'emergency-contacts-two-contacts');
-	expect(await stored(page)).toEqual({ ...C1, ...C2 });
+	expect(await stored(page)).toEqual({ ...q.C1, ...SECOND });
 	await q.go(page, '/');
-	const d = q.dash(page);
-	await expect(d).toContainText('On file');
-	const text = await d.innerText();
+	const text = await q.dash(page).innerText();
 	console.log('dashboard card:', text.replace(/\n+/g, ' | '));
 	expect(text.indexOf('qa-contact')).toBeLessThan(text.indexOf('qa-second'));
 });
 
-test('design: saved, on-file dashboard, modal, and home-dashboards: On file', async ({ page }) => {
+test('emergency-contacts: Clear the first contact (second also saved)', async ({ page }) => {
 	await profile(page);
-	await saved(page); // mockup shows the toast
+	await q.fillContacts(page, {
+		secondName: SECOND.secondName,
+		secondRelationship: SECOND.secondRelationship,
+		secondPhoneNumber: '5555550102'
+	});
+	await saved(page);
+	for (const count of ['with a second contact', 'alone']) {
+		await q.go(page, '/profile');
+		if (count === 'alone') {
+			await q.removeSecond(page).click();
+			await saved(page);
+			await q.go(page, '/profile');
+		}
+		const before = await q.values(page);
+		for (const k of ['name', 'relationship', 'phoneNumber', 'email']) {
+			await q.f(page, k).click();
+			await page.keyboard.press('Control+a');
+			await page.keyboard.press('Delete');
+		}
+		const r = await q.submit(page);
+		const e = await q.errors(page);
+		console.log('clear first', count, JSON.stringify(e), r?.status, await q.toast(page).count());
+		expect(Object.keys(e).sort()).toEqual(['name', 'phoneNumber', 'relationship']);
+		if (count === 'alone')
+			await q.shotEl(page, q.card(page), 'emergency-contacts-clear-the-first-contact');
+		expect(await stored(page)).toEqual(before);
+	}
+});
+
+test('emergency-contacts: Remove the second contact (keyboard)', async ({ page }) => {
+	await profile(page);
+	await q.fillContacts(page, {
+		secondName: SECOND.secondName,
+		secondRelationship: SECOND.secondRelationship,
+		secondPhoneNumber: '5555550102'
+	});
+	await saved(page);
+	await q.go(page, '/profile');
+	await q.removeSecond(page).focus();
+	await page.keyboard.press('Enter');
+	await expect(q.addSecond(page)).toBeFocused();
+	await q.saveBtn(page).focus();
+	await page.keyboard.press('Enter');
+	await expect(q.toast(page)).toBeVisible();
+	await q.shot(page, 'emergency-contacts-remove-the-second-contact');
+	expect(await stored(page)).toEqual(q.C1);
+	await q.addSecond(page).click();
+	expect(await q.values(page)).toEqual({ ...q.C1, ...q.BLANK2 });
+});
+
+test('design: saved profile, on-file dashboard, modal; On file; admin and signed-out access', async ({
+	page,
+	browser,
+	baseURL
+}) => {
+	const DATA = {
+		name: 'qa-Maria Rivera',
+		relationship: 'Mother',
+		phoneNumber: '(555) 555-0142',
+		email: 'qa-maria@example.com',
+		secondName: 'qa-Dev Patel',
+		secondRelationship: 'Friend',
+		secondPhoneNumber: '(555) 555-0187',
+		secondEmail: ''
+	};
+	await profile(page);
+	await q.post(page, DATA, baseURL!);
 	for (const [n, width, height] of [
 		['desktop', 1280, 800],
 		['phone', 390, 844]
 	] as const) {
 		await page.setViewportSize({ width, height });
 		await q.go(page, '/profile');
-		await saved(page);
+		await saved(page); // the mockup shows the toast
 		await q.shot(page, `design-profile-saved-${n}`);
 	}
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await q.go(page, '/');
-	await expect(q.dash(page)).toContainText('On file');
-	await q.shotEl(page, q.dash(page), 'home-dashboards-on-file');
+	const d = q.dash(page);
+	await expect(d).toContainText('On file');
+	for (const t of ['qa-Maria Rivera', 'Mother', 'qa-Dev Patel', 'Friend'])
+		await expect(d).toContainText(t);
+	await q.shotEl(page, d, 'home-dashboards-on-file');
+	await q.go(page, '/');
 	await q.design(page, 'dashboard-onfile');
-	await q.dash(page).getByRole('link', { name: 'Update emergency contacts' }).click();
+	await q.go(page, '/');
+	await d.getByRole('link', { name: 'Update emergency contacts' }).click();
 	await expect(page).toHaveURL(/\/profile#emergency-contacts$/);
-	await expect(q.f(page, 'name')).toHaveValue('qa-contact');
-});
+	await expect(q.card(page)).toBeInViewport();
 
-test('emergency-contacts: Contacts on file (admin) + Admin profile + Admin submits', async ({
-	page,
-	baseURL
-}) => {
-	await q.signInAs(page, 'admin');
-	let d = await q.openEmergencyTab(page, process.env.QA_TENANT_EMAIL!);
-	await expect(d).toContainText('qa-second');
-	const links = await d.locator('a').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
+	// admin: contacts on file
+	const actx = await browser.newContext();
+	const admin = await actx.newPage();
+	await q.signInAs(admin, 'admin');
+	const m = await q.openEmergencyTab(admin, process.env.QA_TENANT_EMAIL!);
+	await expect(m).toContainText('qa-Dev Patel');
+	const links = await m.locator('a').evaluateAll((a) => a.map((x) => x.getAttribute('href')));
 	console.log(
 		'modal links',
-		links,
-		(await d.innerText()).replace(/\n+/g, ' | '),
+		links.filter((l) => !l?.includes('@') || l.endsWith('@example.com')),
+		(await m.innerText()).replace(/[\w.+-]+@(?!example)[\w.-]+/g, '<email>').replace(/\n+/g, ' | '),
 		'inputs',
-		await d.locator('input,textarea,select').count()
+		await m.locator('input,textarea,select').count()
 	);
-	await q.shotEl(page, d, 'emergency-contacts-contacts-on-file');
+	await q.shotEl(admin, m, 'emergency-contacts-contacts-on-file');
 	for (const [n, width, height] of [
 		['desktop', 640, 433],
-		['phone', 390, 480]
+		['phone', 390, 420]
 	] as const) {
-		await page.setViewportSize({ width, height });
-		await page.waitForTimeout(400);
-		await q.shot(page, `design-modal-onfile-${n}`, false);
+		await admin.setViewportSize({ width, height });
+		await admin.waitForTimeout(400);
+		await q.shot(admin, `design-modal-onfile-${n}`, false);
 	}
-	await page.setViewportSize({ width: 1280, height: 800 });
-	const row = await q.userRow(page, process.env.QA_TENANT_EMAIL!);
-	await expect(row).not.toContainText('No emergency contact on file');
-	await expect(row).toContainText('No insurance on file');
-	await q.shotEl(page, row, 'probe-users-row-after-save');
+	await admin.setViewportSize({ width: 1280, height: 800 });
 
-	await q.go(page, '/profile');
-	await expect(page.getByRole('heading', { name: 'Contact info' })).toBeVisible();
-	await expect(page.getByText('Emergency contacts')).toHaveCount(0);
-	await q.shot(page, 'emergency-contacts-admin-profile');
-
-	const r = await q.post(
-		page,
-		{ name: 'qa-admin-post', relationship: 'x', phoneNumber: '(555) 555-0103' },
-		baseURL!
-	);
-	console.log('admin post (action header)', r.status, r.body);
-	const n = await page.request.post('/profile?/emergency', {
-		form: { name: 'qa-admin-post', relationship: 'x', phoneNumber: '(555) 555-0103' },
+	// admin profile and admin post
+	await q.go(admin, '/profile');
+	await expect(admin.getByRole('heading', { name: 'Contact info' })).toBeVisible();
+	await expect(admin.getByText('Emergency contacts')).toHaveCount(0);
+	await q.shot(admin, 'emergency-contacts-admin-profile');
+	const data = { name: 'qa-admin-post', relationship: 'x', phoneNumber: '(555) 555-0103' };
+	const r = await q.post(admin, data, baseURL!);
+	const nat = await admin.request.post('/profile?/emergency', {
+		form: data,
 		headers: { origin: baseURL!, accept: 'text/html' },
 		maxRedirects: 0
 	});
-	console.log('admin post (native)', n.status());
-	await page.setContent(
-		`<h3>Admin POST /profile?/emergency</h3><pre style="white-space:pre-wrap">status ${r.status}\n${r.body}\n\nnative form post status ${n.status()}</pre>`
+	console.log('admin post', r.status, r.body.slice(0, 200), 'native', nat.status());
+	await admin.setContent(
+		`<h3>Admin POST /profile?/emergency</h3><pre style="white-space:pre-wrap">action post: ${r.status}\n${r.body.slice(0, 200)}\n\nnative form post: ${nat.status()}</pre>`
 	);
-	await page.screenshot({ path: `${q.SHOTS}/emergency-contacts-admin-submits-the-form.png` });
-	expect(r.status).toBe(403);
-	expect(n.status()).toBe(403);
-	d = await q.openEmergencyTab(page, 'QA Admin');
-	await expect(d).toContainText('No emergency contact on file');
-});
+	await admin.screenshot({ path: `${q.SHOTS}/emergency-contacts-admin-submits-the-form.png` });
+	expect.soft(r.status).toBe(403);
+	expect.soft(nat.status()).toBe(403);
+	const am = await q.openEmergencyTab(admin, process.env.QA_ADMIN_EMAIL!);
+	await expect.soft(am).toContainText('No emergency contact on file');
+	await actx.close();
 
-test('emergency-contacts: Signed out', async ({ page, browser, baseURL }) => {
+	// signed out
 	const ctx = await browser.newContext();
 	const anon = await ctx.newPage();
-	const r = await q.post(
-		anon,
-		{ name: 'qa-anon', relationship: 'x', phoneNumber: '(555) 555-0104' },
-		baseURL!
-	);
-	console.log('signed out (action header)', r.status, r.location, r.body);
-	const n = await anon.request.post(`${baseURL}/profile?/emergency`, {
-		form: { name: 'qa-anon', relationship: 'x', phoneNumber: '(555) 555-0104' },
+	const o = await q.post(anon, data, baseURL!);
+	const on = await anon.request.post(`${baseURL}/profile?/emergency`, {
+		form: data,
 		headers: { origin: baseURL!, accept: 'text/html' },
 		maxRedirects: 0
 	});
-	console.log('signed out (native)', n.status(), n.headers()['location']);
+	const line = `action post: ${o.status} ${o.location ?? ''} ${o.body.slice(0, 200)}\nnative post: ${on.status()} ${on.headers()['location'] ?? ''}`;
+	console.log('signed out', line);
 	await anon.setContent(
-		`<h3>Signed out POST /profile?/emergency</h3><pre style="white-space:pre-wrap">action post: ${r.status} ${r.location ?? ''} ${r.body.slice(0, 300)}\nnative post: ${n.status()} ${n.headers()['location'] ?? ''}</pre>`
+		`<h3>Signed out POST /profile?/emergency</h3><pre style="white-space:pre-wrap">${line}</pre>`
 	);
 	await anon.screenshot({ path: `${q.SHOTS}/emergency-contacts-signed-out.png` });
 	await ctx.close();
-	await profile(page);
-	expect(await q.values(page)).toEqual({ ...C1, ...C2 });
+	expect(await stored(page)).toEqual(DATA);
+
+	// what a signed-in tenant can get: only their own contacts, and no admin data
+	for (const u of ['/', '/profile', '/payment', '/maintenance', '/insurance']) {
+		const res = await page.request.get(`${u === '/' ? '' : u}/__data.json`);
+		const body = await res.text();
+		console.log(
+			'tenant data',
+			u,
+			res.status(),
+			'mentions emergencyContacts',
+			(body.match(/emergencyContacts/g) ?? []).length
+		);
+	}
+	for (const u of ['/admin/users/__data.json', '/admin/users']) {
+		const res = await page.request.get(u, { maxRedirects: 0 });
+		const body = await res.text();
+		console.log(
+			'tenant GET',
+			u,
+			res.status(),
+			res.headers()['location'] ?? '',
+			body.slice(0, 80).replace(/[\w.+-]+@[\w.-]+/g, '<email>'),
+			'has contacts',
+			body.includes('qa-Maria')
+		);
+	}
 });
 
 // The QA tenant has no profile phone number, so Contact info cannot be saved without changing the
@@ -272,12 +369,11 @@ test('emergency-contacts: Signed out', async ({ page, browser, baseURL }) => {
 test('probe: unsaved text across the two forms', async ({ page }) => {
 	await profile(page);
 	const before = await contactInfo(page);
-	console.log('profile phone on load', JSON.stringify(before[3]));
 	await q.f(page, 'relationship').fill('qa-unsaved');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await page.waitForTimeout(1500);
+	await page.waitForTimeout(2000);
 	console.log(
-		'refused contact save: emergency text now',
+		'refused contact save: emergency text',
 		await q.f(page, 'relationship').inputValue(),
 		'success toast',
 		await page.getByText('Successfully updated user info.').count()
@@ -288,50 +384,8 @@ test('probe: unsaved text across the two forms', async ({ page }) => {
 	await page.waitForTimeout(1500);
 	console.log(
 		'unsaved contact-info text kept after emergency save:',
-		(await last.inputValue()) === before[1] + 'x',
-		'emergency field',
-		await q.f(page, 'relationship').inputValue()
+		(await last.inputValue()) === before[1] + 'x'
 	);
-	await q.shot(page, 'probe-unsaved-contact-text-after-emergency-save', false);
-	await q.f(page, 'relationship').fill(C1.relationship);
-	await saved(page);
 	await q.go(page, '/profile');
 	expect((await contactInfo(page)).slice(0, 3)).toEqual(before.slice(0, 3));
-	expect(await q.values(page)).toEqual({ ...C1, ...C2 });
-});
-
-test('emergency-contacts: Clear the first contact', async ({ page }) => {
-	await profile(page);
-	for (const k of ['name', 'relationship', 'phoneNumber', 'email']) {
-		await q.f(page, k).click();
-		await page.keyboard.press('Control+a');
-		await page.keyboard.press('Delete');
-	}
-	const r = await q.submit(page);
-	const e = await q.errors(page);
-	console.log('clear first', JSON.stringify(e), r?.status);
-	expect(Object.keys(e).sort()).toEqual(['name', 'phoneNumber', 'relationship']);
-	await q.shotEl(page, q.card(page), 'emergency-contacts-clear-the-first-contact');
-	expect(await stored(page)).toEqual({ ...C1, ...C2 });
-});
-
-test('emergency-contacts: Remove the second contact (keyboard)', async ({ page }) => {
-	await profile(page);
-	await q.removeSecond(page).focus();
-	await page.keyboard.press('Enter');
-	await expect(q.addSecond(page)).toBeFocused();
-	console.log(
-		'focus after remove: Add a second contact; errors',
-		JSON.stringify(await q.errors(page))
-	);
-	await q.saveBtn(page).focus();
-	await page.keyboard.press('Enter');
-	await expect(q.toast(page)).toBeVisible();
-	await q.shot(page, 'emergency-contacts-remove-the-second-contact');
-	await q.go(page, '/profile');
-	expect(await q.values(page)).toEqual(C1);
-	await expect(q.addSecond(page)).toBeVisible();
-	// add again: must come back empty
-	await q.addSecond(page).click();
-	expect(await q.values(page)).toEqual({ ...C1, ...blank2 });
 });

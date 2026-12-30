@@ -14,89 +14,48 @@ test.beforeEach(({ page }) => {
 });
 test.afterAll(() => console.log('CONSOLE', JSON.stringify(consoleErrors)));
 
-test('home-dashboards: Missing', async ({ page }) => {
-	await q.signInAs(page, 'tenant');
-	await q.go(page, '/');
-	const d = q.dash(page);
-	// State guard: the Missing states can only be captured before the first save.
-	await expect(d).toContainText('Missing');
-	await expect(d).toContainText('No emergency contact is on file.');
-	await q.design(page, 'dashboard-missing');
-	await q.shotEl(page, d, 'home-dashboards-missing');
-	await d.getByRole('link', { name: 'Add emergency contact' }).click();
-	await expect(page).toHaveURL(/\/profile#emergency-contacts$/);
-	await expect(q.card(page)).toBeInViewport();
-	await q.setDark(page, false);
-	await page.screenshot({
-		path: `${q.SHOTS}/home-dashboards-missing-link-target.png`,
-		mask: [page.getByLabel('Email').first()]
-	});
-	await page.setViewportSize({ width: 390, height: 844 });
-	await q.go(page, '/');
-	await d.getByRole('link', { name: 'Add emergency contact' }).click();
-	await page.waitForTimeout(800);
-	const box = await q.card(page).boundingBox();
-	console.log('phone anchor card top', box?.y);
-});
-
-test('profile empty design', async ({ page }) => {
-	await q.signInAs(page, 'tenant');
-	await q.go(page, '/profile');
-	await expect(q.f(page, 'name')).toHaveValue('');
-	await q.design(page, 'profile-empty');
-});
-
-test('home-dashboards: Never blocking', async ({ page }) => {
-	await q.signInAs(page, 'tenant');
-	for (const [u, slug] of [
-		['/payment', 'payment'],
-		['/maintenance', 'maintenance']
-	]) {
-		const r = await q.go(page, u);
-		expect(r!.status()).toBe(200);
-		await expect(page).toHaveURL(new RegExp(u + '$'));
-		console.log(u, (await page.getByRole('button').allInnerTexts()).join(',').slice(0, 300));
-		await q.shot(page, `home-dashboards-never-blocking-${slug}`, false);
-	}
-});
+// The QA tenant now has a contact and the app never lets a tenant remove the last one, so the
+// "Missing" states cannot be produced again. See the cycle 1 evidence.
+test.skip('home-dashboards: Missing (not repeatable, see cycle 1)', () => {});
+test.skip('home-dashboards: Never blocking (not repeatable, see cycle 1)', () => {});
+test.skip('design: profile empty (not repeatable, see cycle 1)', () => {});
 
 test('emergency-contacts + renters-insurance: users list markers', async ({ page }) => {
 	await q.signInAs(page, 'admin');
 	const report: Record<string, string> = {};
-	for (const who of ['tenant', 'current', 'ended', 'upcoming', 'none']) {
+	for (const [who, slug, expected] of [
+		['current', 'emergency-contacts-current-tenant-without-a-contact', 'both'],
+		['ended', 'emergency-contacts-not-on-a-current-lease-ended', 'none'],
+		['upcoming', 'emergency-contacts-not-on-a-current-lease-upcoming', 'none'],
+		['none', 'emergency-contacts-not-on-a-current-lease-no-lease', 'none'],
+		['tenant', 'renters-insurance-tenant-without-policy', 'insurance']
+	]) {
 		const row = await q.userRow(
 			page,
 			who === 'tenant' ? process.env.QA_TENANT_EMAIL! : q.sink(who)
 		);
-		report[who] = (await row.locator('td').first().innerText()).replace(/\n/g, ' | ');
 		const badges = await row.locator('.badge-icon').count();
-		report[who] += ` badges=${badges}`;
-		const slug = {
-			tenant: 'emergency-contacts-current-tenant-without-a-contact',
-			current: 'emergency-contacts-insurance-missing-too',
-			ended: 'renters-insurance-tenant-not-on-a-current-lease',
-			upcoming: 'emergency-contacts-not-on-a-current-lease-upcoming',
-			none: 'emergency-contacts-not-on-a-current-lease-no-lease'
-		}[who]!;
+		report[who] =
+			(await row.locator('td').first().innerText()).replace(/\n/g, ' | ') + ` badges=${badges}`;
 		await q.shotEl(page, row, slug);
-		if (who === 'tenant') await q.shotEl(page, row, 'renters-insurance-tenant-without-policy');
-		if (who === 'tenant' || who === 'current') {
-			expect(badges).toBe(1);
-			await expect(row).toContainText('No insurance on file');
-			await expect(row).toContainText('No emergency contact on file');
-		} else {
-			expect.soft(badges).toBe(0);
-			await expect.soft(row).not.toContainText('on file');
-		}
+		if (who === 'current') await q.shotEl(page, row, 'emergency-contacts-insurance-missing-too');
+		if (who === 'ended')
+			await q.shotEl(page, row, 'renters-insurance-tenant-not-on-a-current-lease');
+		expect.soft(badges, who).toBe(expected === 'none' ? 0 : 1);
+		if (expected === 'both') {
+			await expect.soft(row).toContainText('No insurance on file');
+			await expect.soft(row).toContainText('No emergency contact on file');
+		} else if (expected === 'insurance') {
+			await expect.soft(row).toContainText('No insurance on file');
+			await expect.soft(row).not.toContainText('No emergency contact on file');
+		} else await expect.soft(row).not.toContainText('on file');
 	}
-	console.log(JSON.stringify(report, null, 1));
-	await q.go(page, '/admin/users');
-	await q.design(page, 'users-markers');
+	console.log(JSON.stringify(report, null, 1).replace(/[\w.+-]+@[\w.-]+/g, '<email>'));
 });
 
 test('emergency-contacts: None on file', async ({ page }) => {
 	await q.signInAs(page, 'admin');
-	const d = await q.openEmergencyTab(page, process.env.QA_TENANT_EMAIL!);
+	const d = await q.openEmergencyTab(page, q.sink('current'));
 	await expect(d).toContainText('No emergency contact on file');
 	await q.shotEl(page, d, 'emergency-contacts-none-on-file');
 	for (const [n, width, height] of [

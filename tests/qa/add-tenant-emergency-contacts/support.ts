@@ -1,10 +1,26 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { signInAs } from '../add-autopay/support';
-import { mask, setDark, colors } from '../record-manual-payments/support';
-export { signInAs, mask, setDark, colors };
+import { setDark, colors } from '../record-manual-payments/support';
+export { signInAs, setDark, colors };
 
-export const SHOTS = 'openspec/changes/add-tenant-emergency-contacts/qa/screenshots';
+/** Replace every email on screen except the fake @example.com contact ones. Screenshots only:
+ *  reload before submitting a form again, because input values are overwritten in the DOM. */
+export async function mask(page: Page) {
+	await page.evaluate(() => {
+		const re = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+		const hide = (m: string) => (m.endsWith('@example.com') ? m : '***@***');
+		const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+		while (walk.nextNode()) {
+			const n = walk.currentNode;
+			if (n.textContent?.match(re)) n.textContent = n.textContent.replace(re, hide);
+		}
+		for (const i of document.querySelectorAll('input'))
+			if (i.value.match(re)) i.value = i.value.replace(re, hide);
+	});
+}
+
+export const SHOTS = 'openspec/changes/add-tenant-emergency-contacts/qa/screenshots/cycle-2';
 // Run state (ids of the data this run created); removed by the cleanup spec.
 const STATE = 'tests/qa/add-tenant-emergency-contacts/state.json';
 type State = {
@@ -44,7 +60,11 @@ export async function shot(page: Page, name: string, fullPage = true) {
 }
 export async function shotEl(page: Page, el: Locator, name: string) {
 	await mask(page);
+	// grow the window so the app's inner scroll container does not clip tall elements
+	const size = page.viewportSize()!;
+	await page.setViewportSize({ width: size.width, height: Math.max(size.height, 1800) });
 	await el.screenshot({ path: `${SHOTS}/${name}.png`, scale: 'css' });
+	await page.setViewportSize(size);
 }
 /** Screenshots at the mockup sizes (desktop 1280, phone 390). Call on a freshly loaded state. */
 export async function design(page: Page, screen: string, full = true) {
@@ -149,3 +169,18 @@ export async function openEmergencyTab(page: Page, search: string) {
 	await page.waitForTimeout(500);
 	return d;
 }
+
+export const C1 = {
+	name: 'qa-contact',
+	relationship: 'qa-mother',
+	phoneNumber: '(555) 555-0101',
+	email: 'qa1@example.com'
+};
+export const BLANK2 = {
+	secondName: '',
+	secondRelationship: '',
+	secondPhoneNumber: '',
+	secondEmail: ''
+};
+export const SAVE_FAILED =
+	/could not be saved|couldn.t save|not saved|try again|something went wrong/i;
