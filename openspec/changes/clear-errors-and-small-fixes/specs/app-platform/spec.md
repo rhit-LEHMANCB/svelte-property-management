@@ -24,7 +24,7 @@ The system SHALL show a page that cannot be loaded in the app's own look, with w
 - **THEN** the page says it was not found, answers 404 and links to the home page
 
 ### Requirement: Responses are not shared between visitors
-The system SHALL mark every response of the app server as private, so no shared cache serves one user's page to someone else.
+The system SHALL mark every page and data response the app renders as private, so no shared cache serves one user's page to someone else.
 
 #### Scenario: Missing page of a signed-in user
 - **WHEN** a signed-in user opens an address that answers 404 and another visitor then opens the same address
