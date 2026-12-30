@@ -10,6 +10,7 @@
 	} from '@tabler/icons-svelte';
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
 	import { refresh } from '$lib/Hooks/refresh';
+	import { storedContacts, telHref } from '$lib/emergencyContacts';
 	import UserAvatar from './UserAvatar.svelte';
 
 	// Rendered inside the modal host's Dialog, so Dialog.Title names the dialog.
@@ -19,6 +20,8 @@
 	const toastStore = getToastStore();
 
 	const fullName = $derived(`${user.data.firstName} ${user.data.lastName}`);
+
+	const contacts = $derived(storedContacts(user.data.emergencyContacts));
 
 	function deleteUserClicked() {
 		modalStore.close();
@@ -113,7 +116,31 @@
 		</Tabs.Content>
 		<Tabs.Content value="emergency" class="pt-4">
 			{#if tab === 'emergency'}
-				<p class="my-8 text-center opacity-80">No emergency contact on file</p>
+				{#if contacts.length > 0}
+					<div class="flex flex-col gap-4">
+						{#each contacts as contact}
+							<section class="flex flex-col gap-1">
+								<h3 class="font-bold wrap-anywhere">
+									{contact.name} <span class="font-normal opacity-70">{contact.relationship}</span>
+								</h3>
+								<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+									<dt class="opacity-70">Phone</dt>
+									<dd>
+										<a class="anchor" href={telHref(contact.phoneNumber)}>{contact.phoneNumber}</a>
+									</dd>
+									{#if contact.email}
+										<dt class="opacity-70">Email</dt>
+										<dd class="break-all">
+											<a class="anchor" href="mailto:{contact.email}">{contact.email}</a>
+										</dd>
+									{/if}
+								</dl>
+							</section>
+						{/each}
+					</div>
+				{:else}
+					<p class="my-8 text-center opacity-80">No emergency contact on file</p>
+				{/if}
 			{/if}
 		</Tabs.Content>
 	</Tabs>

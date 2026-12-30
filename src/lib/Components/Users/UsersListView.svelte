@@ -3,6 +3,7 @@
 	import type { DocumentWithId } from '../../../app';
 	import { viewUserInfoModal } from '$lib/Hooks/modals';
 	import DataList, { type DataColumn } from '$lib/Components/DataList/DataList.svelte';
+	import { storedContacts } from '$lib/emergencyContacts';
 	import UserAvatar from './UserAvatar.svelte';
 	import type { Snippet } from 'svelte';
 
@@ -24,8 +25,16 @@
 	const modalStore = getModalStore();
 
 	const fullName = (user: DocumentWithId) => `${user.data.firstName} ${user.data.lastName}`;
-	const missingInsurance = (user: DocumentWithId) =>
-		!user.data.insurance && user.data.permissions == 'user';
+	/** What a tenant on a current lease still has to give us. Nobody else is asked for it. */
+	const missingItems = (user: DocumentWithId) => {
+		if (user.data.permissions !== 'user' || !user.hasCurrentLease) return [];
+		return [
+			...(user.data.insurance ? [] : ['No insurance on file']),
+			...(storedContacts(user.data.emergencyContacts).length > 0
+				? []
+				: ['No emergency contact on file'])
+		];
+	};
 
 	const columns: DataColumn<DocumentWithId>[] = [
 		{
@@ -40,6 +49,7 @@
 </script>
 
 {#snippet nameButton(user: DocumentWithId)}
+	{@const missing = missingItems(user)}
 	<button
 		data-needs-hydration
 		type="button"
@@ -48,7 +58,7 @@
 	>
 		<span class="relative">
 			<UserAvatar src={user.data.photoUrl} name={fullName(user)} />
-			{#if missingInsurance(user)}
+			{#if missing.length > 0}
 				<span
 					class="badge-icon preset-filled-warning-500 absolute -top-1 -left-1"
 					aria-hidden="true">!</span
@@ -57,7 +67,7 @@
 		</span>
 		<span class="flex flex-col">
 			<strong>{fullName(user)}</strong>
-			{#if missingInsurance(user)}<span class="text-xs opacity-80">No insurance on file</span>{/if}
+			{#each missing as item}<span class="text-xs opacity-80">{item}</span>{/each}
 		</span>
 	</button>
 {/snippet}
