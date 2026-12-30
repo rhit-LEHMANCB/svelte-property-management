@@ -144,6 +144,13 @@ test.describe('authentication: password reset completion', () => {
 		const response = await page.goto('/reset?mode=resetPassword');
 
 		expect(response?.status()).toBe(400);
+		await expect(
+			page.getByRole('heading', { name: 'This reset link does not work' })
+		).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Request a new link' })).toHaveAttribute(
+			'href',
+			'/forgot'
+		);
 		await expect(page.getByRole('button', { name: 'Change Password' })).toHaveCount(0);
 	});
 

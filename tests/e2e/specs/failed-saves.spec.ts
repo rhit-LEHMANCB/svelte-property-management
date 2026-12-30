@@ -163,6 +163,26 @@ test.describe('failed saves', () => {
 		}
 	});
 
+	test('Scenario: Typed early: a phone number typed before the page is interactive is kept', async ({
+		page
+	}) => {
+		await signIn(page, TENANT);
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await page.route('**/*.js', async (route) => {
+			await held;
+			await route.continue();
+		});
+		await page.goto('/profile', { waitUntil: 'commit' });
+		const phone = page.getByLabel('Phone Number');
+		await phone.fill('(555) 555-0187');
+		release();
+		await expect(page.locator('html[data-hydrated]')).toBeAttached();
+		await expect(phone).toHaveValue('(555) 555-0187');
+		await phone.press('End');
+		await expect(phone).toHaveValue('(555) 555-0187');
+	});
+
 	test('Scenario: Country code: pasting a phone number with +1 keeps every digit', async ({
 		page
 	}) => {

@@ -17,6 +17,7 @@
 	import type { PageData } from './$types';
 	import { superForm } from 'sveltekit-superforms';
 	import { zod4Client as zodClient } from 'sveltekit-superforms/adapters';
+	import { browser } from '$app/environment';
 	import { invalidateAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import type { HTMLInputAttributes } from 'svelte/elements';
@@ -51,6 +52,14 @@
 	});
 	const shown = gate(errors);
 	const problem = $derived(formProblem($message));
+
+	// A phone number typed before the page became interactive. The other fields keep theirs through
+	// `bind:value`, which this one cannot use (see phoneMask).
+	const typedPhone = browser
+		? document.querySelector<HTMLInputElement>('form[action="?/contact"] [name="phoneNumber"]')
+				?.value
+		: undefined;
+	if (typedPhone && typedPhone !== $form.phoneNumber) $form.phoneNumber = typedPhone;
 
 	const photoUrl = $derived(data.user.photoUrl);
 	// Changing the email asks for the current password.

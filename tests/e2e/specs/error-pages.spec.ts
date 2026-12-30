@@ -53,7 +53,10 @@ test.describe('error pages', () => {
 			setInterval(() => {
 				const painted = performance.getEntriesByName('first-contentful-paint').length > 0;
 				const text = document.querySelector('[role="status"]')?.textContent;
-				if (painted) sessionStorage.loading = JSON.stringify({ text, ms: Date.now() - start });
+				const link = document.querySelector('a')?.getAttribute('href');
+				if (painted) {
+					sessionStorage.loading = JSON.stringify({ text, link, ms: Date.now() - start });
+				}
 			}, 50);
 		});
 		await page.route('**/payment', async (route) => {
@@ -66,6 +69,7 @@ test.describe('error pages', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Payment');
 		const loading = JSON.parse(await page.evaluate(() => sessionStorage.loading));
 		expect(loading.text).toBe('Loading your payments…');
+		expect(loading.link).toBe('/payment');
 		expect(loading.ms).toBeGreaterThan(1500);
 	});
 });
