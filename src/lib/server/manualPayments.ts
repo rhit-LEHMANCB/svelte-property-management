@@ -1,4 +1,5 @@
 import type { DocumentReference } from 'firebase-admin/firestore';
+import { adminLabel } from '$lib/tenantName';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { PUBLIC_FRONTEND_URL } from '$env/static/public';
 import {
@@ -760,7 +761,13 @@ async function emailTenants(
 			.map((user) => {
 				const { firstName, lastName, email } = user.data()!;
 				const name = `${firstName ?? ''} ${lastName ?? ''}`.trim();
-				return { uid: user.id, email, name: name || email || 'A tenant' };
+				return {
+					uid: user.id,
+					email,
+					name: name || 'A tenant',
+					/** For the admin only: the emails themselves never show another person's address. */
+					label: adminLabel({ name, email })
+				};
 			});
 		const content = await render({
 			address: propertyAddress(property.data()),
@@ -775,7 +782,7 @@ async function emailTenants(
 				await sendEmail({ to: tenant.email, ...content });
 			} catch (err) {
 				console.error(`Manual payment email to tenant ${tenant.uid} failed`, err);
-				failed.push(tenant.name);
+				failed.push(tenant.label);
 			}
 		}
 		return failed;

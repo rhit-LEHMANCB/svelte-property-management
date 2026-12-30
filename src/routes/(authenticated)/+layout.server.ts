@@ -17,7 +17,8 @@ export const load = (async ({ locals, route }) => {
 	const uid = getUserIdOrError(locals.userID);
 	const userData = await getUserDataOrError(uid);
 
-	if (userData.isFirstLogin) {
+	// The profile page itself must open: saving it is what ends the first login.
+	if (userData.isFirstLogin && route.id !== '/(authenticated)/profile') {
 		throw redirect(303, '/profile');
 	}
 

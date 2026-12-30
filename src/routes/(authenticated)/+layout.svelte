@@ -92,7 +92,9 @@
 				<strong class="h5 sm:h4">Lehman Family LLC</strong>
 			</div>
 			<div class="flex items-center gap-2 sm:gap-4">
-				<span class="hidden md:inline">Welcome, {user.firstName ?? 'New User'}</span>
+				<span class="hidden md:inline"
+					>{user.isFirstLogin ? 'Welcome' : `Welcome, ${user.firstName ?? 'New User'}`}</span
+				>
 				<ThemeToggle />
 				<button
 					data-needs-hydration

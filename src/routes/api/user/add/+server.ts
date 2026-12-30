@@ -16,6 +16,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ status: 'New User Created' });
 	} catch (err) {
 		console.log(err instanceof Error ? err.message : err);
-		throw error(500, err instanceof Error ? err.message : 'Failed to create the user');
+		if ((err as { code?: string } | undefined)?.code === 'auth/email-already-exists') {
+			throw error(409, 'An account with this email already exists.');
+		}
+		throw error(500, 'The user could not be created. Please try again.');
 	}
 };

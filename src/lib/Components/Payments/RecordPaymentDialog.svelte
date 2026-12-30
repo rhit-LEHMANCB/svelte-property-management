@@ -13,6 +13,7 @@
 		type ManualPaymentErrors,
 		type PaymentPreview
 	} from '$lib/paymentTypes';
+	import { serverProblem } from '$lib/forms/serverProblem';
 	import { refresh } from '$lib/Hooks/refresh';
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
 	import { getModalStore, getToastStore } from '$lib/ui';
@@ -205,7 +206,7 @@
 				await focusFirstError();
 				followEdits();
 			} else {
-				fail(result?.message ?? 'The payment could not be saved. Please try again.');
+				fail(serverProblem(result, 'The payment could not be saved. Please try again.'));
 			}
 		} catch {
 			fail('The payment could not be saved. Check your connection and try again.');

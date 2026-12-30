@@ -52,6 +52,6 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 		return json({ status: 'User successfully deleted.' });
 	} catch (err) {
 		console.log(err instanceof Error ? err.message : err);
-		throw error(500, err instanceof Error ? err.message : 'Failed to delete the user');
+		throw error(500, 'The user could not be deleted. Please try again.');
 	}
 };

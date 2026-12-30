@@ -1,4 +1,5 @@
 import type { AdminPayment, PaymentPart, TenantPayment } from '$lib/paymentTypes';
+import { adminLabel } from '$lib/tenantName';
 import { adminDB } from './admin';
 import { loadLedgerRecords, type LedgerRecords } from './balance';
 import {
@@ -247,15 +248,19 @@ async function loadHistory(leaseId: string, lease: LeaseDoc) {
 }
 
 /** Looks up the current names of everyone these payments mention. */
-async function loadNames(uids: (string | null | undefined)[]): Promise<NameOf> {
+async function loadNames(
+	uids: (string | null | undefined)[],
+	{ forAdmin }: { forAdmin: boolean }
+): Promise<NameOf> {
 	const unique = [...new Set(uids.filter((uid): uid is string => Boolean(uid)))];
 	const users = await Promise.all(unique.map((uid) => adminDB.collection('users').doc(uid).get()));
 	const names = new Map(
 		users
 			.filter((user) => user.exists)
 			.map((user) => {
-				const { firstName, lastName } = user.data()!;
-				return [user.id, `${firstName ?? ''} ${lastName ?? ''}`.trim() || 'No name'];
+				const { firstName, lastName, email } = user.data()!;
+				const name = `${firstName ?? ''} ${lastName ?? ''}`.trim();
+				return [user.id, forAdmin ? adminLabel({ name, email }) : name || 'No name'];
 			})
 	);
 	return (uid) => names.get(uid);
@@ -267,7 +272,10 @@ export async function tenantPaymentHistory(leaseId: string): Promise<TenantPayme
 		LeaseDoc | undefined;
 	if (!lease) return [];
 	const { entries } = await loadHistory(leaseId, lease);
-	const nameOf = await loadNames(entries.map((entry) => entry.payerUid));
+	const nameOf = await loadNames(
+		entries.map((entry) => entry.payerUid),
+		{ forAdmin: false }
+	);
 	return entries.map((entry) => toTenantPayment(entry, nameOf));
 }
 
@@ -283,7 +291,8 @@ export async function adminPaymentHistory(
 			payerUid,
 			manual?.payment.recordedBy,
 			manual?.payment.voidedBy
-		])
+		]),
+		{ forAdmin: true }
 	);
 	return entries.map((entry) =>
 		toAdminPayment(entry, nameOf, (id, payment) => voidEffect(records, lease, id, payment, now))

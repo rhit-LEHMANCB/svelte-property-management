@@ -7,6 +7,7 @@ import type {
 	PropertyFinances
 } from '$lib/financeTypes';
 import { adminDB } from './admin';
+import { adminLabel } from '$lib/tenantName';
 import { loadLedgerRecords, type LedgerRecords } from './balance';
 import { loadBankPayments, type BankPayment } from './bankPayments';
 import {
@@ -412,8 +413,8 @@ export async function loadFinanceReport(
 	});
 	const names = new Map(
 		userDocs.docs.map((user) => {
-			const { firstName, lastName } = user.data();
-			return [user.id, `${firstName ?? ''} ${lastName ?? ''}`.trim() || 'No name'];
+			const { firstName, lastName, email } = user.data();
+			return [user.id, adminLabel({ name: `${firstName ?? ''} ${lastName ?? ''}`, email })];
 		})
 	);
 	return buildFinanceReport({

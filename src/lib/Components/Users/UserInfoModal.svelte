@@ -11,6 +11,7 @@
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
 	import { refresh } from '$lib/Hooks/refresh';
 	import { storedContacts, telHref } from '$lib/emergencyContacts';
+	import { adminLabel } from '$lib/tenantName';
 	import UserAvatar from './UserAvatar.svelte';
 
 	// Rendered inside the modal host's Dialog, so Dialog.Title names the dialog.
@@ -28,7 +29,7 @@
 		const confirmModal: ModalSettings = {
 			type: 'confirm',
 			title: 'Please Confirm',
-			body: `Are you sure you wish to delete ${user.data.firstName} ${user.data.lastName}?`,
+			body: `Are you sure you wish to delete ${adminLabel({ name: fullName, email: user.data.email })}?`,
 			response: (confirmed: boolean) => {
 				if (confirmed) removeUser(user.id);
 			}

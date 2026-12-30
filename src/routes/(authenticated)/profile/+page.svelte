@@ -105,6 +105,14 @@
 
 <PageBody>
 	<PageHeader title="Profile" subtitle="Your contact details, photo and password." />
+	{#if data.user.isFirstLogin}
+		<Notice tone="info">
+			<p>
+				Welcome to Lehman Family LLC. Please add your name and phone number, then save, to use the
+				rest of the site.
+			</p>
+		</Notice>
+	{/if}
 	<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
 		<div class="flex flex-col gap-4">
 			<Card title="Contact info">

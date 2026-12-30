@@ -18,7 +18,9 @@ export const load = (async (event) => {
 	const userId = getUserIdOrError(event.locals.userID);
 	const userData = await getUserDataOrError(userId);
 
-	const form = await superValidate(userData, zod(profileSchema), CONTACT_FORM);
+	// On a first login the stored name is a placeholder, so the form asks for the real one.
+	const contact = userData.isFirstLogin ? { ...userData, firstName: '', lastName: '' } : userData;
+	const form = await superValidate(contact, zod(profileSchema), CONTACT_FORM);
 	// Only tenants have emergency contacts.
 	const emergencyForm =
 		userData.permissions === 'admin'
@@ -101,7 +103,7 @@ export const actions = {
 				);
 			}
 
-			await userDoc.update(contact);
+			await userDoc.update({ ...contact, isFirstLogin: false });
 		} catch (err) {
 			console.log(err instanceof Error ? err.message : err);
 

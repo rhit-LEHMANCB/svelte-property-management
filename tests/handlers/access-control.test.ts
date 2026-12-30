@@ -180,6 +180,17 @@ describe('access-control: first login redirect', () => {
 		expect(result).toMatchObject({ status: 303, redirect: '/profile' });
 	});
 
+	it('Scenario: Flagged user can open /profile, so the redirect ends there', async () => {
+		seedTenant('t1', { isFirstLogin: true });
+
+		const result = await call(layoutLoad, {
+			userID: 't1',
+			routeId: '/(authenticated)/profile'
+		});
+
+		expect(result).toMatchObject({ status: 200, data: { user: { isFirstLogin: true } } });
+	});
+
 	it('Scenario: a user without the flag is not redirected', async () => {
 		seedAdmin('a1');
 		seedTenant('t1', { isFirstLogin: false });

@@ -8,13 +8,15 @@
 	import PageBody from '$lib/Components/Shell/PageBody.svelte';
 	import PageHeader from '$lib/Components/Shell/PageHeader.svelte';
 	import { listNames, type AdminPayment } from '$lib/paymentTypes';
+	import { adminLabels } from '$lib/tenantName';
 	import { getModalStore } from '$lib/ui';
 
 	let { data }: { data: PageData } = $props();
 
 	const modalStore = getModalStore();
 	const lease = $derived(data.lease);
-	const tenantNames = $derived(lease.tenants.map((tenant) => tenant.name));
+	const tenantNames = $derived(adminLabels(lease.tenants));
+	const tenants = $derived(lease.tenants.map(({ id }, i) => ({ id, name: tenantNames[i] })));
 	const subtitle = $derived(
 		[
 			data.property.address,
@@ -28,7 +30,7 @@
 			type: 'component',
 			component: {
 				ref: RecordPaymentDialog,
-				props: { leaseId: lease.id, address: data.property.address, tenants: lease.tenants }
+				props: { leaseId: lease.id, address: data.property.address, tenants }
 			}
 		});
 	const voidPayment = (payment: AdminPayment) =>

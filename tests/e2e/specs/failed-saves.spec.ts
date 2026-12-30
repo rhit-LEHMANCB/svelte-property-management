@@ -38,7 +38,7 @@ const cases: Case[] = [
 		path: '/insurance',
 		problem: 'Your insurance policy could not be saved. Please try again.',
 		button: 'Save',
-		saved: 'Successfully updated user info.',
+		saved: 'Successfully updated insurance info.',
 		edit: async (page) => {
 			await page.getByTitle('Insurance Company Name').fill('Acme Insurance');
 			await page.locator('input[name="startDate"]').fill('2026-01-01');

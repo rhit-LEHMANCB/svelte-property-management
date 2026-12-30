@@ -11,6 +11,7 @@ import { load as paymentsLoad } from '../../src/routes/(authenticated)/admin/pro
 import { load as tenantLoad } from '../../src/routes/(authenticated)/payment/+page.server';
 import { loadLeaseLedger } from '../../src/lib/server/balance';
 import { loadTenantLeases } from '../../src/lib/server/leases';
+import { tenantPaymentHistory } from '../../src/lib/server/paymentHistory';
 import type { LeaseDoc } from '../../src/lib/server/leaseDates';
 import type { AdminPayment, PaymentPreview, TenantPayment } from '../../src/lib/paymentTypes';
 import { call } from '../helpers/callHandler';
@@ -742,6 +743,50 @@ describe('manual-payments: emails', () => {
 		expect(result).toMatchObject({ status: 200, json: { emailFailures: ['Sam Chen'] } });
 		expect(await owed()).toBe(0);
 		expect((await voidPayment()).json).toEqual({ emailFailures: ['Sam Chen'] });
+	});
+});
+
+describe('user-management: tell accounts apart for admins', () => {
+	const unnamed = { firstName: 'New', lastName: 'User' };
+
+	it('Scenario: Tenants do not see the email, admins do', async () => {
+		setup();
+		seedTenant('alex', unnamed);
+		await record(check);
+
+		const mine = await tenantPaymentHistory('lease-1');
+		expect(mine[0].paidBy).toBe('New User');
+		expect(JSON.stringify(mine)).not.toContain('alex@example.com');
+
+		const admin = await call(paymentsLoad, {
+			userID: 'admin-1',
+			params: { propertyId: 'prop-1', leaseId: 'lease-1' }
+		});
+		expect(admin.data.payments[0].paidBy).toBe('New User (alex@example.com)');
+	});
+
+	it('Scenario: Tenants do not see the email: receipts to the others on the lease', async () => {
+		setup();
+		for (const [i, name] of [unnamed, { firstName: '', lastName: '' }].entries()) {
+			seedTenant('alex', name);
+			services.sendEmail.mockClear();
+			await record({ ...check, amount: 10 }, `${ID.slice(1)}${i}`);
+			const toSam = services.sendEmail.mock.calls
+				.map(([email]) => email as { to: string; text: string; html: string })
+				.filter((email) => email.to === 'sam@example.com');
+			expect(toSam).toHaveLength(1);
+			expect(toSam[0].text + toSam[0].html).not.toContain('alex@example.com');
+		}
+	});
+
+	it('Scenario: a receipt that could not be sent names the account', async () => {
+		setup();
+		seedTenant('alex', unnamed);
+		services.sendEmail.mockRejectedValue(new Error('bounced'));
+		expect((await record(check)).json.emailFailures).toEqual([
+			'New User (alex@example.com)',
+			'Sam Chen'
+		]);
 	});
 });
 

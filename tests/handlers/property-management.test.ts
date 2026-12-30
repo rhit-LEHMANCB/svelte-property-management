@@ -436,6 +436,7 @@ describe('property-management: delete property (DELETE /api/property/{id})', () 
 			const failed = await remove();
 
 			expect(failed.status).toBe(500);
+			expect(failed.error).toBe('The property could not be deleted. Please try again.');
 			expect(db.peek('properties/prop-1')).toBeDefined();
 			expect(db.peek('leases/l1')).toBeUndefined();
 
@@ -547,6 +548,7 @@ describe('property-management: delete property (DELETE /api/property/{id})', () 
 		});
 
 		expect(failed.status).toBe(500);
+		expect(failed.error).toBe('The property could not be deleted. Please try again.');
 		expect(db.peek('properties/prop-1')).toBeDefined();
 
 		const retried = await call(deleteProperty, {
