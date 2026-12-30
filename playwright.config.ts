@@ -25,9 +25,6 @@ if (isQa) {
 	}
 	// Workers load this file too, and this is how they know; so any way of starting a QA run works.
 	process.env.PLAYWRIGHT_QA = '1';
-	// A failed test would otherwise save a snapshot of the page, with the password typed into it, in
-	// test-results/<test>/error-context.md.
-	process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 	try {
 		process.loadEnvFile('.env.qa');
 	} catch (error) {
@@ -104,6 +101,7 @@ export default defineConfig({
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
 	use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
 	globalSetup: isQa ? undefined : './tests/e2e/support/global-setup.ts',
+	globalTeardown: isQa ? './tests/qa-teardown.ts' : undefined,
 	webServer: isQa
 		? undefined
 		: [

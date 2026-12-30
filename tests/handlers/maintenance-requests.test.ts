@@ -99,7 +99,7 @@ describe('maintenance-requests: submit request (tenant page action)', () => {
 
 		seedAdmin('admin-1');
 		seedAdmin('admin-2');
-		services.sendEmail.mockRejectedValueOnce(new Error('bounced'));
+		services.sendEmail.mockRejectedValueOnce(new Error('bounced: <admin-1@example.com>'));
 		expect(
 			(await call(tenantActions.default, { userID: 'tenant-1', form })).data.form.message
 		).toBe('Form submitted');
@@ -223,28 +223,48 @@ describe('maintenance-requests: tenant request list (tenant page load)', () => {
 		seedRequest('first-day', { submitterId: 'neighbor' });
 		// Sent before the lease start on file, for example because that date was corrected later.
 		seedRequest('own', { submitterId: 'tenant-1', dateAdded: at(-99_000_000) });
-		const load = (startDates: string[]) =>
+		type Period = { startDate: string; endDate?: string };
+		const load = (periods: Period[], user = { firstName: 'Tess', lastName: 'Renter' }) =>
 			call(tenantLoad, {
 				userID: 'tenant-1',
 				parent: {
+					user,
 					userProperty: { id: 'prop-1', data: {} },
 					userLeases: [
-						...startDates.map((startDate) => ({ ...lease, startDate })),
+						...periods.map((period) => ({ ...lease, ...period })),
 						{ propertyId: 'prop-2', startDate: '2019-01-01' }
 					]
 				}
 			});
 
-		const { data } = await load(['2024-01-02']);
+		const { data } = await load([{ startDate: '2024-01-02' }]);
 		expect(ids(data.openMaintenanceRequests)).toEqual(['first-day', 'own']);
 		// Another tenant's user id stays on the server.
 		expect(JSON.stringify(data)).not.toContain('neighbor');
-		// After a renewal the first lease still counts.
-		expect(ids((await load(['2024-06-01', '2023-06-01'])).data.openMaintenanceRequests)).toEqual([
+		const open = async (...args: Parameters<typeof load>) =>
+			ids((await load(...args)).data.openMaintenanceRequests);
+		// After a renewal the first lease still counts, to its last day.
+		const renewed = { startDate: '2024-06-01' };
+		expect(await open([renewed, { startDate: '2023-06-01', endDate: '2024-01-02' }])).toEqual([
 			'first-day',
 			'before',
 			'own'
 		]);
+		// Someone who moved out and came back does not see what was sent in between.
+		expect(await open([renewed, { startDate: '2023-06-01', endDate: '2024-01-01' }])).toEqual([
+			'before',
+			'own'
+		]);
+		// Requests from before user ids were stored are matched by name, but not by the placeholder.
+		seedRequest('named', { submitter: 'Tess Renter', dateAdded: at(-99_100_000) });
+		seedRequest('unnamed', { submitter: 'New User', dateAdded: at(-99_100_000) });
+		seedRequest('namesake', {
+			submitter: 'Tess Renter',
+			submitterId: 'other',
+			dateAdded: at(-99_100_000)
+		});
+		expect(await open([renewed])).toEqual(['own', 'named']);
+		expect(await open([renewed], { firstName: 'New', lastName: 'User' })).toEqual(['own']);
 	});
 
 	// #165: the page used to redirect to / without saying why.
@@ -383,6 +403,24 @@ describe('maintenance-requests: close request (POST /api/request/{id}/close)', (
 		expect(sent()[0].text).toContain(`${PUBLIC_FRONTEND_URL}/maintenance`);
 	});
 
+	it('Scenario: Two admins close it at the same time: the second is refused, with no second email', async () => {
+		seedAdmin('admin-1');
+		seedTenant('tenant-1');
+		seedRequest('m1', { submitterId: 'tenant-1' });
+		const realTransaction = db.runTransaction;
+		// The other admin finishes after this request came in and before its transaction reads.
+		db.runTransaction = (async (fn: Parameters<typeof db.runTransaction>[0]) => {
+			await db.doc('maintenance/m1').update({ status: 'Closed', workDone: 'First note' });
+			return realTransaction.call(db, fn);
+		}) as typeof db.runTransaction;
+
+		const result = await close('m1').finally(() => (db.runTransaction = realTransaction));
+
+		expect(result.status).toBe(409);
+		expect(db.peek('maintenance/m1')?.workDone).toBe('First note');
+		expect(sent()).toEqual([]);
+	});
+
 	it('Scenario: Missing request responds 404 and creates nothing', async () => {
 		seedAdmin('admin-1');
 		expect(await close('missing')).toMatchObject({
@@ -407,7 +445,7 @@ describe('maintenance-requests: close request (POST /api/request/{id}/close)', (
 		seedAdmin('admin-1');
 		seedTenant('tenant-1');
 		seedRequest('m1', { submitterId: 'tenant-1' });
-		services.sendEmail.mockRejectedValue(new Error('bounced'));
+		services.sendEmail.mockRejectedValue(new Error('bounced: tenant-1@example.com'));
 		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
 		expect(await close('m1')).toMatchObject({ status: 200, json: { emailFailed: true } });

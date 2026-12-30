@@ -39,7 +39,12 @@ export const load = (async ({ locals, parent }) => {
 	const [summaries, openRequests] = await Promise.all([
 		tenantLeaseSummaries(uid, userLeases, today, ledgers),
 		userProperty
-			? openRequestCount({ uid, propertyId: userProperty.id, leases: userLeases })
+			? openRequestCount({
+					uid,
+					user: userData,
+					propertyId: userProperty.id,
+					leases: userLeases
+				})
 			: Promise.resolve(0)
 	]);
 	const owing = summaries.filter((lease) => lease.balanceCents > 0);

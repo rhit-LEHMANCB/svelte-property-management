@@ -54,7 +54,7 @@ test.describe('maintenance-requests', () => {
 		await expect(adminRequest).toContainText(description);
 		await adminRequest.getByRole('button', { name: `Close request ${subject}` }).click();
 		const dialog = admin.getByRole('dialog');
-		await expect(dialog).toContainText('It is emailed to the tenant who sent the request.');
+		await expect(dialog).toContainText('It is emailed to the tenant who sent the request');
 		await dialog.getByRole('textbox').fill(workDone);
 		await dialog.getByRole('button', { name: 'Submit' }).click();
 		await expect(admin.getByText('Successfully closed request.')).toBeVisible();

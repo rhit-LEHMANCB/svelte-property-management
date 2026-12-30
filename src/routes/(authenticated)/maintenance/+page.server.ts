@@ -13,7 +13,7 @@ import { emailNewRequest, tenantRequests } from '$lib/server/maintenance';
 export const load = (async (event) => {
 	const uid = getUserIdOrError(event.locals.userID);
 
-	const { userProperty, userLeases = [] } = await event.parent();
+	const { user, userProperty, userLeases = [] } = await event.parent();
 
 	// A tenant without a current lease has no property to report problems for. The page says why
 	// (naming the lease that starts next) instead of leaving.
@@ -29,7 +29,7 @@ export const load = (async (event) => {
 		};
 	}
 
-	const tenant = { uid, propertyId: userProperty.id, leases: userLeases };
+	const tenant = { uid, user, propertyId: userProperty.id, leases: userLeases };
 	const [openMaintenanceRequests, closedMaintenanceRequests] = await Promise.all([
 		tenantRequests('Open', tenant),
 		tenantRequests('Closed', tenant)

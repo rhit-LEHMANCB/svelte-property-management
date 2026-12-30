@@ -6,9 +6,9 @@ Nobody hears about maintenance requests: admins find new ones only by opening th
 
 - Every admin gets an email about a new request; the tenant who sent it gets one when it is closed.
 - A request can be closed once. A second attempt is refused and keeps the first note.
-- The lists show every request, in pages. Tenants see their own and those sent since their first lease at the property, so that lifting the limit does not show them what earlier tenants reported.
+- The lists show every request, in pages. Tenants see their own and those sent while they had a lease at the property, so that lifting the limit does not show them what earlier tenants reported.
 - Changing the email on the profile checks the password against the address the account signs in with. (#119)
-- QA runs trim their credentials and save no page snapshot holding the typed password. (#190, #60)
+- QA runs trim their credentials and delete the files that can hold the typed password. (#190, #60)
 
 ## Capabilities
 

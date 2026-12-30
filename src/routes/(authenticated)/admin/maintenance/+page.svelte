@@ -47,7 +47,9 @@
 			type: 'prompt',
 			title: 'Close Maintenance Request',
 			body: `Please provide the work you completed to close this maintenance request.${
-				request.emailsSubmitter ? ' It is emailed to the tenant who sent the request.' : ''
+				request.emailsSubmitter
+					? ' It is emailed to the tenant who sent the request, if they still have an account.'
+					: ''
 			}`,
 			response: (workDone: string) => {
 				if (workDone) closeRequest(workDone, request.id);

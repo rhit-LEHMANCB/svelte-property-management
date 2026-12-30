@@ -1,6 +1,6 @@
 import type { DocumentData, Timestamp } from 'firebase-admin/firestore';
 import { PUBLIC_FRONTEND_URL } from '$env/static/public';
-import { adminLabels } from '$lib/tenantName';
+import { adminLabels, PLACEHOLDER_NAME } from '$lib/tenantName';
 import type { MaintenanceRequest } from '../../app';
 import { adminDB } from './admin';
 import { adminEmails } from './adminEmails';
@@ -9,7 +9,10 @@ import { sendEmail } from './email';
 import { renderMaintenanceClosedEmail, renderMaintenanceRequestEmail } from './email-templates';
 
 type Status = 'Open' | 'Closed';
-type LeaseDates = { propertyId: string; startDate: string };
+type LeaseDates = { propertyId: string; startDate: string; endDate?: string | null };
+type Name = { firstName?: string; lastName?: string };
+
+const fullName = ({ firstName, lastName }: Name) => `${firstName} ${lastName}`;
 
 /**
  * The fields pages get, named one by one so nothing else stored on a request reaches a browser (the
@@ -41,7 +44,7 @@ async function requestDocs(status: Status, propertyId?: string) {
 	return snapshot.docs;
 }
 
-/** Every request, for admins, with whether closing it emails the tenant who sent it. */
+/** Every request, for admins, with whether it says who to email once it is closed. */
 export const allRequests = async (status: Status) =>
 	(await requestDocs(status)).map((doc) => ({
 		...toRequest(doc.id, doc.data()),
@@ -49,29 +52,35 @@ export const allRequests = async (status: Status) =>
 	}));
 
 /**
- * A property's requests as one of its tenants may see them: their own, and those sent since they
- * first had a lease there. What earlier tenants reported stays private to them.
+ * A property's requests as one of its tenants may see them: their own, and those sent while they had
+ * a lease there. What tenants before them, or between two of their leases, reported stays private.
  */
 export async function tenantRequests(
 	status: Status,
-	tenant: { uid: string; propertyId: string; leases: LeaseDates[] }
+	tenant: { uid: string; user: Name | undefined; propertyId: string; leases: LeaseDates[] }
 ): Promise<MaintenanceRequest[]> {
-	const [firstDay] = tenant.leases
-		.filter((lease) => lease.propertyId === tenant.propertyId)
-		.map((lease) => lease.startDate)
-		.sort();
+	const leases = tenant.leases.filter((lease) => lease.propertyId === tenant.propertyId);
+	const name = tenant.user && fullName(tenant.user);
+	const isOwn = ({ submitterId, submitter }: DocumentData) =>
+		submitterId
+			? submitterId === tenant.uid
+			: // Sent before user ids were stored: only the name says whose it is.
+				submitter === name && name !== fullName(PLACEHOLDER_NAME);
+	const sentDuringLease = ({ dateAdded }: DocumentData) => {
+		const sent = dayOf(dateAdded);
+		return leases.some(
+			({ startDate, endDate }) => sent && sent >= startDate && (!endDate || sent <= endDate)
+		);
+	};
 	const docs = await requestDocs(status, tenant.propertyId);
 	return docs
-		.filter((doc) => {
-			const { submitterId, dateAdded } = doc.data();
-			if (submitterId === tenant.uid) return true;
-			const sent = dayOf(dateAdded);
-			return Boolean(firstDay && sent && sent >= firstDay);
-		})
+		.filter((doc) => isOwn(doc.data()) || sentDuringLease(doc.data()))
 		.map((doc) => toRequest(doc.id, doc.data()));
 }
 
-const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+/** Why an email failed, for the log. The provider can quote the address, which does not belong there. */
+const reasonOf = (err: unknown) =>
+	(err instanceof Error ? err.message : String(err)).replace(/\S+@\S+/g, '[email]');
 
 /** Emails every admin about a new request. The request is saved already, so a failure is only logged. */
 export async function emailNewRequest(

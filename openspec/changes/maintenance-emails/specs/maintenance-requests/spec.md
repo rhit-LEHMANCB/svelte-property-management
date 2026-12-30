@@ -16,7 +16,7 @@ The system SHALL let a tenant on a current lease submit a request with a subject
 - **THEN** nothing is created and they are redirected to `/`
 
 ### Requirement: Tenant request list
-The system SHALL show a tenant the open requests (newest first by `dateAdded`) and closed requests (newest first by `dateClosed`) of their own property that they sent, or that were sent since they first had a lease there, in one "Your requests" card with "Open (n)" and "Closed (n)" tabs, where n is the number of requests under that tab. The list pages, sorts and searches all of them.
+The system SHALL show a tenant the open requests (newest first by `dateAdded`) and closed requests (newest first by `dateClosed`) of their own property that they sent, or that were sent while they had a lease there, in one "Your requests" card with "Open (n)" and "Closed (n)" tabs, where n is the number of requests under that tab. The list pages, sorts and searches all of them.
 
 #### Scenario: View
 - **WHEN** a tenant opens `/maintenance`
@@ -31,8 +31,8 @@ The system SHALL show a tenant the open requests (newest first by `dateAdded`) a
 - **THEN** the page stays open and, in place of the form and lists, a "Your requests" card says that requests open when their upcoming lease starts (naming its address and start date), or that no property is assigned when there is no upcoming lease
 
 #### Scenario: Earlier tenants
-- **WHEN** the property has requests from before the tenant's first lease there
-- **THEN** those requests are not shown, and the tenant's own always are
+- **WHEN** the property has requests from before the tenant's first lease there, or from between two of their leases
+- **THEN** those requests are not shown, and the tenant's own always are (requests without a `submitterId` are matched by name, unless that is still "New User")
 
 #### Scenario: More than 5 requests
 - **WHEN** a tab has more than 5 requests
