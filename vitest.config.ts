@@ -16,6 +16,10 @@ export default defineConfig({
 			{ find: '$env/static/private', replacement: path('./tests/fixtures/env-private.ts') },
 			{ find: '$env/static/public', replacement: path('./tests/fixtures/env-public.ts') },
 			{ find: '$app/server', replacement: path('./tests/fixtures/app-server.ts') },
+			{
+				find: /^\$app\/(environment|forms|navigation|state|stores)$/,
+				replacement: path('./tests/fixtures/app-client.ts')
+			},
 			{ find: /^\$lib\/(.*)$/, replacement: path('./src/lib') + '/$1' },
 			{ find: '$lib', replacement: path('./src/lib') }
 		]
