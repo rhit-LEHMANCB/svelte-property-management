@@ -80,6 +80,7 @@ test.describe('list-browsing: responsive list layout', () => {
 				'/admin/users',
 				'/admin/properties',
 				'/admin/maintenance',
+				'/admin/finances',
 				'/profile',
 				`/admin/properties/${EMPTY_PROPERTY}/edit`
 			]) {

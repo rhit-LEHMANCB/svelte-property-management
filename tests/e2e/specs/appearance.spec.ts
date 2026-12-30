@@ -38,7 +38,13 @@ async function scanPages(page: Page) {
 	await check(page, 'sign-in page after a password reset');
 
 	await signIn(page, ADMIN);
-	for (const path of ['/admin', '/admin/users', '/admin/properties', '/admin/maintenance']) {
+	for (const path of [
+		'/admin',
+		'/admin/users',
+		'/admin/properties',
+		'/admin/maintenance',
+		'/admin/finances'
+	]) {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
 		await check(page, path);

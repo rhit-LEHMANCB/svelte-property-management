@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { IconBuildingEstate, IconTool, IconUsers } from '@tabler/icons-svelte';
+	import { IconBuildingEstate, IconChartBar, IconTool, IconUsers } from '@tabler/icons-svelte';
 	import PageHeader from '$lib/Components/Shell/PageHeader.svelte';
 	import PageBody from '$lib/Components/Shell/PageBody.svelte';
 	import Card from '$lib/Components/Shell/Card.svelte';
@@ -49,6 +49,12 @@
 			label: 'Maintenance',
 			text: 'Review and close maintenance requests.',
 			icon: IconTool
+		},
+		{
+			href: '/admin/finances',
+			label: 'Finances',
+			text: 'See recurring rent, money collected and what is owed.',
+			icon: IconChartBar
 		}
 	];
 </script>
