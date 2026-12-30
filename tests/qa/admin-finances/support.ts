@@ -55,6 +55,14 @@ export async function mask(page: Page) {
 			const n = walk.currentNode;
 			if (n.textContent?.match(re)) n.textContent = n.textContent.replace(re, '***@***');
 		}
+		// Admin home lists other people's records under "Needs attention".
+		for (const h of document.querySelectorAll('h2, h3')) {
+			if (h.textContent?.trim() !== 'Needs attention') continue;
+			const card = h.closest('section, .card');
+			card?.querySelectorAll('li').forEach((li) => {
+				if (!li.textContent!.includes('qa-')) li.textContent = '[other item]';
+			});
+		}
 		for (const i of document.querySelectorAll('input'))
 			if (i.value.includes('@')) i.value = '***@***';
 	});
@@ -200,12 +208,14 @@ export type LeaseSpec = {
 	start: string;
 	end?: string;
 	deposit?: number;
+	depositDue?: string;
 	lateFee?: number;
 	tenant: string;
 };
 export async function lease(page: Page, key: string, spec: LeaseSpec) {
 	const s = state();
 	if (s.leases[key]) return s.leases[key];
+	save(s);
 	const pid = s.props[spec.prop];
 	const hrefs = async () => {
 		await go(page, `/admin/properties/${pid}/edit?tab=leases`);
@@ -220,7 +230,7 @@ export async function lease(page: Page, key: string, spec: LeaseSpec) {
 	if (spec.end) await page.getByLabel(/^End date/).fill(spec.end);
 	if (spec.deposit) {
 		await page.getByLabel(/^Security deposit/).fill(String(spec.deposit));
-		await page.getByLabel(/^Deposit due/).fill(spec.start);
+		await page.getByLabel(/^Deposit due/).fill(spec.depositDue ?? spec.start);
 	}
 	if (spec.lateFee !== undefined) await page.getByLabel(/^Late fee/).fill(String(spec.lateFee));
 	await page
@@ -229,8 +239,16 @@ export async function lease(page: Page, key: string, spec: LeaseSpec) {
 		.fill(spec.tenant === 'qa' ? process.env.QA_TENANT_EMAIL! : sink(spec.tenant));
 	await page.getByRole('button', { name: 'Save lease' }).click();
 	const anyway = page.getByRole('button', { name: 'Save anyway' });
-	await Promise.race([page.waitForURL(/tab=leases/), anyway.waitFor().then(() => anyway.click())]);
-	await page.waitForURL(/tab=leases/);
+	const refused = page.getByText('This lease cannot be saved');
+	const saved = page.waitForURL(/tab=leases/);
+	await Promise.race([
+		saved,
+		anyway.waitFor().then(() => anyway.click()),
+		refused.waitFor().then(() => {
+			throw new Error(`lease ${key} was refused`);
+		})
+	]);
+	await saved;
 	const href = (await hrefs()).find((h) => !before.includes(h))!;
 	const n = state();
 	n.leases[key] = { pid, lid: href.match(/leases\/([^/]+)\/payments/)![1] };
