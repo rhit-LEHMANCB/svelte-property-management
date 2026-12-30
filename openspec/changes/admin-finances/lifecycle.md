@@ -1,9 +1,10 @@
 # Lifecycle: admin-finances
 
 - Branch: `feat/admin-finances`
-- Stage: 6 QA on the dev site
+- Stage: 7 Production PR
 - Review round: 3 of 5 (exit: no blockers or majors)
-- QA cycle: 1 of 3
+- QA cycle: 2 of 3, passed
+- QA fixes: #223, merged 2026-12-30 as `0ccfa2b`, all checks green
 - PR into `develop`: #222, merged 2026-12-30 as `437b2e9`, all checks green
 - Started: 2026-12-30
 
@@ -76,6 +77,7 @@ Deliberate deviations from the mockup, all from review:
 - The note under the monthly table adds that what Stripe bills separately, such as invoicing fees, is not included.
 - A month where only some Stripe fees are known says how many are missing (from QA cycle 1).
 - The notice about fees to come follows the spec's wording ("will be lower once they are known"), not the mockup's.
+- Phones use the desktop wording for vacant rent ("a month in vacant listed rent"); the phone mockup shortens it.
 - The note under Properties says net does not include the fee "for N payments", without "yet".
 
 ## Preflight
@@ -108,13 +110,44 @@ Checked 2026-12-30. GitHub backend: `gh`.
 - Three existing e2e tests that press a key right after a menu or dialog opens fail most of the time on a Windows machine: "Escape dismisses a dialog without confirming" (`app-platform.spec.ts`), "Menu by keyboard" and "Menu state is exposed, and Escape returns focus" (`ui-accessibility.spec.ts`). Plain `develop` fails them the same way (15 of 18 repeats, 2026-12-30), and CI passes. Not caused by this change; the cause is not known.
 - `npm run check:server` fails on Windows because of how it builds its path. It passes with the path corrected.
 - The search boxes of the shared `DataList` show two clear buttons (seen on Finances and Users).
+- The missing-fee count of a month and the note under Properties do not separate fees still to come from ones that are not available; only the notice does.
 - The 401 page a tenant gets on an admin address is unstyled text.
 
 ## QA report
 Cycle 1 (2026-12-30, commit `437b2e9`): no failing scenarios; everything that needs the daily job was not covered. A test card payment showed Stripe's real fee, so the dev key can read fees (the preflight gap is closed for dev). Fixed after it: "Show as a table" moved below the note and the totals fit one line on phones, as in the mockup; a month missing some fees says so; the CSV leaves unknown fees empty; the MRR note explains today's bar. The search, sort and paging controls it listed as a deviation are in `design-notes.md` as left out of the drawing.
 
+Two independent runs. Cycle 1 on `437b2e9` had no failing scenario; the differences from the mockup and unclear spots it reported were fixed in #223. Cycle 2 on `0ccfa2b`: 32 scenarios passed, 0 failed, 25 could not be covered on dev.
+
+| Area | Result | Evidence |
+|---|---|---|
+| Admin sees the page and card; tenant gets 401 on page and CSV; signed out goes to sign-in | pass | [page](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-default.png), [tenant](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-tenant.png) |
+| MRR: current, upcoming, prorated and two leases on one property | pass | [tiles](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-current-and-upcoming-leases.png) |
+| Real Stripe fee on a test card payment: $1,030.00 gross, $30.17 fee, $999.83 net | pass (paid in cycle 1, read again in cycle 2) | [property](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-net-per-property.png) |
+| Fees that are missing or not available, per month and in total | pass | [collected](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-card-payment.png) |
+| Check, voided check, deposit partly kept, one payment covering several things | pass | [deposit](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-deposit-partly-kept.png), [check](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-check-gross-equals-net.png) |
+| Ranges and CSV, matching the page | pass | [2025](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-earlier-year.png) |
+| Outstanding, vacancy, deposits held, rows adding up to the totals | pass | [outstanding](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-due-today.png), [vacant](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-vacant-property.png) |
+| Chart by keyboard, tap and table | pass | [keyboard](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-chart-keyboard.png), [MRR table](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/finance-report-mrr-table.png) |
+| Phone | pass | [phone](https://raw.githubusercontent.com/rhit-LEHMANCB/svelte-property-management/qa-evidence/admin-finances/openspec/changes/admin-finances/qa/screenshots/design-finances-data-phone.png) |
+| Every top-level page, both roles, no console errors | pass | |
+| Daily job: saving MRR, filling in past fees, its warnings | **not tested on dev** | automated tests |
+| Bank and autopay fees, bank payment settling next month, late webhook redelivery | **not tested on dev** | automated tests |
+| Tenant never gets a Stripe fee | pass in cycle 1; partial in cycle 2 (that tenant had no payment with a known fee) | automated test |
+| Unreadable lease, undated amounts, deleted property, empty app | **not tested on dev** (cannot be created there) | automated tests |
+
+**Compared with the approved mockup:** it matches apart from recorded differences. "Other income" is striped, missing fees are worded more precisely, and phones use the desktop wording for vacant rent. The lists have the app's usual search, sort and paging, which the design notes say were left out of the drawing.
+
+Evidence: branch `qa-evidence/admin-finances` (not for merging).
+
+Left on dev, because the app does not delete properties with payments: `qa-fin-1798612631334-card`, `qa-fin-1798612631334-vac` and `qa-fin-1798615845389-pay`, each with a lease and test accounts. They add $1,030.00 to December's gross and $2.00 owed.
+
 ## Verification checklist for the human
-(filled in stage 7)
+- [ ] **1. The daily job on dev** (high). After the scheduled run (about 6:00 Indianapolis time), open `/admin/finances` on dev. Expect "History starts in December 2026", fewer than 30 payments waiting for a fee, and no new error or warning email. The 4 "not available" ones stay.
+- [ ] **2. Fees against Stripe** (high). In the Stripe test dashboard, compare the fee of one card, one bank and one autopay payment with the page. Expect the same cents.
+- [ ] **3. The production Stripe key** (high). If it is a restricted key, give it read access to Invoices, Charges and Balance transactions. After the first daily run in production, expect known fees to appear and no "could not read what Stripe charged" email.
+- [ ] **4. Tenant privacy** (medium). As a tenant whose card payment has a known fee, open `/payment`. Expect only the transaction fee the tenant paid, never Stripe's.
+- [ ] **5. Month boundary** (medium). Start a bank payment at the end of a month and let it settle in the next. Expect nothing while it is processing, then the money in the month it was started.
+- [ ] **6. Real phone and screen reader** (low). Tap the chart bars, scroll the monthly table sideways and listen to "Collected by month". Expect every value to be reachable.
 
 ## Halted
 (only if the run halted: stage, reason, evidence, next step for a human)

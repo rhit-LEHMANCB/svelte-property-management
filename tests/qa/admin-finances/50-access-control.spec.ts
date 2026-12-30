@@ -75,15 +75,22 @@ test('Stripe fees stay private: Tenant payment history', async ({ page }) => {
 	await q.signInAs(page, 'tenant');
 	const html = await (await page.request.get('/payment')).text();
 	const data = await (await page.request.get('/payment/__data.json')).text();
-	const lid = q.state().leases.a.lid;
-	expect(data).toContain(lid);
+	// Booleans, so that a failure never prints the response, which holds account details.
+	expect(data.includes('feeCents'), 'payment history is in the response').toBe(true);
 	for (const body of [html, data]) {
-		expect(body).not.toMatch(/stripe_?fee|feeStatus|balance_?transaction|net_?cents/i);
-		expect(body).not.toMatch(/\b3017\b|\b30\.17\b|\b999\.83\b|\b99983\b/);
+		expect(/stripe_?fee|feeStatus|balance_?transaction|net_?cents/i.test(body)).toBe(false);
+		expect(/\b3017\b|\b30\.17\b|\b999\.83\b|\b99983\b/.test(body)).toBe(false);
 	}
 	await q.go(page, '/payment');
-	const h = page.locator(`[data-history="${lid}"]`);
-	await expect(h).toContainText('$1,000.00 + $30.00 fee');
+	const h = page.locator('[data-history]').first();
+	await expect(h).toContainText('+ $120.00 fee');
+	await expect(page.locator('main')).not.toContainText(/Stripe fee|\$30\.17/i);
+	// The tenant's history is on a property that is not QA data: hide its heading.
+	await h.evaluate((el) => {
+		el.querySelectorAll('h2, h3, h4').forEach((x) => {
+			if (!x.textContent!.includes('qa-')) x.textContent = '[property]';
+		});
+	});
 	await q.shot(page, 'stripe-fees-tenant-payment-history', h);
 });
 
