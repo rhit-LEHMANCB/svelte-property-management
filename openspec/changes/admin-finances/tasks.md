@@ -32,4 +32,4 @@
 
 - [x] 5.1 Teach the fake Stripe the expanded invoice and add an e2e spec: admin sees seeded figures, switches range and downloads the CSV; a tenant is refused; no horizontal page scroll at 360px
 - [x] 5.2 Document the key's read permissions, the fee fill-in and the refund limit in `docs/stripe-setup.md`
-- [ ] 5.3 Run lint, check, unit, handler and e2e tests, and build
+- [x] 5.3 Run lint, check, unit, handler and e2e tests, and build

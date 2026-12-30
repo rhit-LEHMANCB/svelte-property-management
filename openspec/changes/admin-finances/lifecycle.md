@@ -1,7 +1,7 @@
 # Lifecycle: admin-finances
 
 - Branch: `feat/admin-finances`
-- Stage: 4 Review
+- Stage: 5 Ship to develop
 - Review round: 2 of 5 (exit: no blockers or majors)
 - QA cycle: 0 of 3
 - Started: 2026-12-30
@@ -94,6 +94,9 @@ Checked 2026-12-30. GitHub backend: `gh`.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
+
+- Three existing e2e tests that press a key right after a menu or dialog opens fail most of the time on a Windows machine: "Escape dismisses a dialog without confirming" (`app-platform.spec.ts`), "Menu by keyboard" and "Menu state is exposed, and Escape returns focus" (`ui-accessibility.spec.ts`). Plain `develop` fails them the same way (15 of 18 repeats, 2026-12-30), and CI passes. Not caused by this change; the cause is not known.
+- `npm run check:server` fails on Windows because of how it builds its path. It passes with the path corrected.
 
 ## QA report
 (filled in stage 6; link to the QA evidence branch)
