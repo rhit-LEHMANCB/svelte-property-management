@@ -8,8 +8,11 @@ import type { FullConfig } from '@playwright/test';
  */
 export default async function removeErrorContexts(config: FullConfig) {
 	for (const { outputDir } of config.projects) {
-		// No folder: nothing failed.
-		const files = await readdir(outputDir, { recursive: true }).catch(() => []);
+		const files = await readdir(outputDir, { recursive: true }).catch((err) => {
+			// No folder: nothing failed.
+			if (err.code === 'ENOENT') return [];
+			throw err;
+		});
 		for (const file of files) {
 			if (basename(file) === 'error-context.md') await rm(join(outputDir, file));
 		}

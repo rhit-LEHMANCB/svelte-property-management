@@ -23,7 +23,7 @@ if (isQa) {
 	if (typeof process.loadEnvFile !== 'function') {
 		throw new Error('QA runs need Node 22 or newer (run `nvm use`).');
 	}
-	// Workers load this file too, and this is how they know; so any way of starting a QA run works.
+	// Workers load this file too, without `--project` in their arguments; this is how they know.
 	process.env.PLAYWRIGHT_QA = '1';
 	try {
 		process.loadEnvFile('.env.qa');
