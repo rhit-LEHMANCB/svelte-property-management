@@ -18,7 +18,7 @@ test.describe('authentication and access-control', () => {
 			'Payment',
 			'Profile',
 			'Insurance',
-			'About Us'
+			'About Us (opens in a new tab)'
 		]) {
 			await expect(nav.getByRole('link', { name: item, exact: true })).toBeVisible();
 		}
@@ -33,6 +33,23 @@ test.describe('authentication and access-control', () => {
 		expect(session?.path).toBe('/');
 	});
 
+	test('Scenario: About Us opens the company website in a new tab', async ({ page, context }) => {
+		await context.route('https://lehmanfamilyllc.com/**', (route) =>
+			route.fulfill({ contentType: 'text/html', body: '<title>Company website</title>' })
+		);
+		await signIn(page, TENANT);
+		await page.waitForLoadState('networkidle');
+		const opened = page.waitForEvent('popup', { timeout: 10_000 });
+		await page
+			.getByRole('navigation')
+			.getByRole('link', { name: 'About Us (opens in a new tab)' })
+			.click();
+		const website = await opened;
+		await expect(website).toHaveURL('https://lehmanfamilyllc.com/');
+		await expect(website).toHaveTitle('Company website');
+		await expect(page).toHaveURL(`${APP_URL}/`);
+	});
+
 	test('Scenario: an admin is sent from / to /admin and sees the admin navigation', async ({
 		page
 	}) => {
@@ -43,7 +60,7 @@ test.describe('authentication and access-control', () => {
 		for (const item of ['Home', 'Maintenance', 'Properties', 'Users', 'Profile']) {
 			await expect(nav.getByRole('link', { name: item, exact: true })).toBeVisible();
 		}
-		for (const item of ['Dashboard', 'Payment', 'Insurance', 'About Us']) {
+		for (const item of ['Dashboard', 'Payment', 'Insurance', /About Us/]) {
 			await expect(nav.getByRole('link', { name: item, exact: true })).toHaveCount(0);
 		}
 	});

@@ -21,10 +21,12 @@
 	let menuButton = $state<HTMLButtonElement>();
 	let returnFocusToMenu = false;
 	function closeDrawerForLink(event: MouseEvent) {
-		// Modified or non-primary clicks open a new tab and do not navigate this page.
+		// Links to other websites, and modified or non-primary clicks, open a new tab and do not
+		// navigate this page.
 		const plain =
 			event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-		returnFocusToMenu = plain;
+		const newTab = (event.currentTarget as HTMLAnchorElement).target === '_blank';
+		returnFocusToMenu = plain && !newTab;
 		drawerStore.close();
 	}
 	afterNavigate(async () => {
