@@ -1,7 +1,7 @@
 # Lifecycle: admin-finances
 
 - Branch: `feat/admin-finances`
-- Stage: 2 Propose, design pass, preflight
+- Stage: 3 Implement
 - Review round: 0 of 5
 - QA cycle: 0 of 3
 - Started: 2026-12-30
@@ -56,8 +56,9 @@
 **Touches UI:** yes, so stage 2 includes a design pass.
 
 ## Gate A
-Approved: no
-Accepted preflight gaps: none
+
+Approved: yes, by the user, 2026-12-30 (proposal and design, including the merge into `develop`)
+Accepted preflight gaps: the dev Stripe key's permission to read charges and balance transactions could not be checked
 
 ## Design pass
 
