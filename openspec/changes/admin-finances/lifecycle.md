@@ -2,7 +2,7 @@
 
 - Branch: `feat/admin-finances`
 - Stage: 4 Review
-- Review round: 1 of 5
+- Review round: 2 of 5 (exit: no blockers or majors)
 - QA cycle: 0 of 3
 - Started: 2026-12-30
 
@@ -90,6 +90,7 @@ Checked 2026-12-30. GitHub backend: `gh`.
 
 ## Review rounds
 - Round 1 (2026-12-30): 0 blockers, 1 major, 6 minors, 1 nit. All 8 addressed. Major: no test for a bank payment that settles the next month; added. Partly rejected: the job's fee warning keeps its count, because the design asks for one, so a changed count can email admins again within the week; Stripe's own wording was removed from it and is only logged.
+- Round 2 (2026-12-30): 0 blockers, 0 majors, 6 minors, 2 nits. All 8 fixed. This also settles the round 1 rejection: the warning keeps its count, and a different count no longer emails admins again. Specs updated with the fixes: fees that will never be known are worded separately, an unusable lease is named in the snapshot error, and fee lookups stop after 20 seconds.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)

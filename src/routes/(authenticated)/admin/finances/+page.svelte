@@ -60,8 +60,12 @@
 	const newestFirst = $derived([...report.months].reverse());
 
 	/** A month's Stripe fees; when none of them is known, an amount of $0.00 would be wrong. */
-	const stripeFees = (m: Collected) =>
-		m.unknownFees > 0 && m.knownFees === 0 ? 'Not known yet' : minus(m.stripeFeesCents);
+	const stripeFees = (m: Collected) => {
+		if (m.unknownFees === 0 || m.knownFees > 0) return minus(m.stripeFeesCents);
+		return m.unknownFees > m.unavailableFees ? 'Not known yet' : 'Not available';
+	};
+	/** Payments whose fee is still to come, as opposed to never. */
+	const awaitedFees = $derived(total.unknownFees - total.unavailableFees);
 
 	const paymentsLink = (lease: OutstandingLease) =>
 		`/admin/properties/${lease.propertyId}/leases/${lease.leaseId}/payments`;
@@ -170,10 +174,18 @@
 			</dl>
 			{#if total.unknownFees > 0}
 				<Notice tone="info">
-					<p>
-						Net does not include Stripe's fee for {count(total.unknownFees, 'payment')} yet, so it will
-						be lower once {total.unknownFees === 1 ? 'it is' : 'they are'} known.
-					</p>
+					{#if awaitedFees > 0}
+						<p>
+							Net does not include Stripe's fee for {count(awaitedFees, 'payment')} yet, so it will be
+							lower once {awaitedFees === 1 ? 'it is' : 'they are'} known.
+						</p>
+					{/if}
+					{#if total.unavailableFees > 0}
+						<p>
+							Stripe's fee for {count(total.unavailableFees, 'payment')} is not available, so net is higher
+							than what was really kept.
+						</p>
+					{/if}
 				</Notice>
 			{/if}
 			<MonthlyColumns
@@ -366,7 +378,7 @@
 				Gross and net collected are for {inRange}; net is after Stripe's fees. The rest is as of
 				today.
 				{#if total.unknownFees > 0}
-					Net does not include Stripe's fee for {count(total.unknownFees, 'payment')} yet.
+					Net does not include Stripe's fee for {count(total.unknownFees, 'payment')}.
 				{/if}
 			</p>
 		{/if}

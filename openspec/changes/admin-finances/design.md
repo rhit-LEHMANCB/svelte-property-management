@@ -39,7 +39,7 @@ A fee's month is that of the transaction with the same `invoiceId`; failing that
 `src/lib/server/stripeFees.ts`: `lookUpStripeFee(invoiceId)` retrieves the invoice with `expand: ['charge.balance_transaction']` and returns the balance transaction's `fee`, 0 when the paid invoice has no charge, "pending" when the charge has no balance transaction yet, or "unavailable" for `resource_missing`. Everything else throws.
 
 - **Webhook:** after the transaction commits with `recorded`, look up and store in a try/catch with a 5-second timeout and no retries. Failure is logged only.
-- **Daily job:** after the lease loop, collect recorded invoices with neither field, look up at most 100 a run, a few at a time, extending the job lock. After 5 failures in a row it stops, so a Stripe outage does not hold the job. One warning with the count.
+- **Daily job:** after the lease loop, collect recorded invoices with neither field, look up at most 100 a run, a few at a time, extending the job lock. After 5 failures in a row, or 20 seconds, it stops, so a Stripe outage or a slow Stripe does not hold the job. One warning with the count.
 
 *Alternative:* a one-off migration for past payments. Rejected: it would call Stripe during a deploy, and the daily job must fill gaps anyway.
 

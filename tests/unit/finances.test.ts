@@ -252,19 +252,24 @@ describe('Gross, net and unknown fees', () => {
 
 	it('Scenario: Two unknown', () => {
 		const r = report([card('in_1'), { ...card('in_2', { stripeFeeUnavailable: true }), id: 'l2' }]);
-		expect(r.total).toMatchObject({ unknownFees: 2, stripeFeesCents: 0, netCents: 206000 });
+		expect(r.total).toMatchObject({
+			unknownFees: 2,
+			unavailableFees: 1,
+			stripeFeesCents: 0,
+			netCents: 206000
+		});
 	});
 
 	it('counts an online payment that no invoice was recorded for as unknown, once', () => {
 		const old = { ...card('in_1'), invoices: {} };
-		expect(report([old]).total.unknownFees).toBe(1);
+		expect(report([old]).total).toMatchObject({ unknownFees: 1, unavailableFees: 1 });
 		const older = entry({
 			rent: [
 				{ month: '2026-11', amount: 500, on: '2026-12-02' },
 				{ month: '2026-12', amount: 500, on: '2026-12-02' }
 			]
 		});
-		expect(report([older]).total.unknownFees).toBe(1);
+		expect(report([older]).total).toMatchObject({ unknownFees: 1, unavailableFees: 1 });
 	});
 
 	it('matches a payment without an invoice id to its invoice by time', () => {

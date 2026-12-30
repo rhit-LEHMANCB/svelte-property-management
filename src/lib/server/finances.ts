@@ -34,12 +34,12 @@ const snapshots = () => adminDB.collection('finance_snapshots');
 
 /** The full monthly rent of every lease in effect on `today`. Throws on a lease it cannot read. */
 export function mrrOf(
-	leases: Pick<LeaseDoc, 'rent' | 'startDate' | 'endDate'>[],
+	leases: (Pick<LeaseDoc, 'rent' | 'startDate' | 'endDate'> & { id?: string })[],
 	today: string
 ): { cents: number; leases: number } {
 	const current = leases.filter((lease) => {
 		if (!Number.isFinite(lease.rent) || typeof lease.startDate !== 'string') {
-			throw new Error('a lease has no usable rent or start date');
+			throw new Error(`lease ${lease.id ?? ''} has no usable rent or start date`);
 		}
 		return leaseStatus(lease, today) === 'current';
 	});
@@ -50,7 +50,7 @@ export function mrrOf(
 }
 
 /** Saves today's MRR as the current month's, replacing what an earlier day of the month saved. */
-export async function saveSnapshot(leases: LeaseDoc[], now: Date) {
+export async function saveSnapshot(leases: (LeaseDoc & { id: string })[], now: Date) {
 	const day = businessToday(now);
 	const mrr = mrrOf(leases, day);
 	const snapshot: FinanceSnapshot = {
@@ -106,6 +106,7 @@ const nothing = (): Collected => ({
 	stripeFeesCents: 0,
 	netCents: 0,
 	unknownFees: 0,
+	unavailableFees: 0,
 	knownFees: 0
 });
 
@@ -185,20 +186,28 @@ function incomeOf({ lease, records, invoices }: FinanceLease, ledger: Ledger): L
 		const day = dayOf(paid?.date) ?? dayOf(invoice.recordedAt);
 		if (day === undefined) continue;
 		const month = inMonth(monthOf(day));
-		if (invoice.stripeFeeCents === undefined) month.unknownFees += 1;
-		else {
+		if (invoice.stripeFeeCents === undefined) {
+			month.unknownFees += 1;
+			if (invoice.stripeFeeUnavailable) month.unavailableFees += 1;
+		} else {
 			month.stripeFeesCents += invoice.stripeFeeCents;
 			month.knownFees += 1;
 		}
 	}
-	// Online payments from before invoices were recorded: Stripe charged something, but not known what.
+	// Online payments from before invoices were recorded: Stripe charged something, but not known what,
+	// and there is no invoice to ask it about.
+	const neverKnown = (date: RentTransaction['date']) => {
+		const month = inMonth(monthOf(dayOf(date)!));
+		month.unknownFees += 1;
+		month.unavailableFees += 1;
+	};
 	for (const [id, transaction] of byInvoice) {
 		const time = timeOf(transaction.date)!;
 		feeTimes.add(time);
-		if (!invoices[id]) inMonth(monthOf(dayOf(transaction.date)!)).unknownFees += 1;
+		if (!invoices[id]) neverKnown(transaction.date);
 	}
 	for (const [time, transaction] of byTime) {
-		if (!feeTimes.has(time)) inMonth(monthOf(dayOf(transaction.date)!)).unknownFees += 1;
+		if (!feeTimes.has(time)) neverKnown(transaction.date);
 	}
 	return { months, undatedCents };
 }

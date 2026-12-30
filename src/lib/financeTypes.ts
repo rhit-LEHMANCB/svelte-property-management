@@ -10,6 +10,8 @@ export type Collected = {
 	netCents: number;
 	/** Online payments whose Stripe fee is not known, so not part of `stripeFeesCents`. */
 	unknownFees: number;
+	/** Those of `unknownFees` that never will be: Stripe does not have the payment. */
+	unavailableFees: number;
 	/** Online payments whose Stripe fee is known. */
 	knownFees: number;
 };

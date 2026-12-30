@@ -233,6 +233,48 @@ describe('stripe-fees: filled in by the daily job', () => {
 		expectRestOfRun();
 	});
 
+	it('gives up after 5 failures in a row, also across groups', async () => {
+		seedPast(12);
+		// Five in a row, three in the first group of lookups and two in the second.
+		const failing = ['in_2', 'in_3', 'in_4', 'in_5', 'in_6'];
+		retrieve.mockImplementation(async (id: string) => {
+			if (failing.includes(id)) throw new Error('timeout');
+			return { status: 'paid', charge: { balance_transaction: { fee: 59 } } };
+		});
+		await job();
+		expect(retrieve).toHaveBeenCalledTimes(10);
+		expect(known(12)).toBe(5);
+	});
+
+	it('Scenario: Slow Stripe: starts no lookup after 20 seconds and leaves the rest', async () => {
+		seedPast(20);
+		retrieve.mockImplementation(async () => {
+			vi.setSystemTime(Date.now() + 2500);
+			return { status: 'paid', charge: { balance_transaction: { fee: 59 } } };
+		});
+		expect((await job()).json).toMatchObject({ errors: 0, warnings: 0 });
+		expect(known(20)).toBe(10);
+	});
+
+	it('Scenario: Another payment the next day: no second email until a week has passed', async () => {
+		retrieve.mockRejectedValue(new Error('This key may not read charges'));
+		const alerts = () =>
+			vi
+				.mocked(services.sendEmail)
+				.mock.calls.filter(([email]) => JSON.stringify(email).includes('what Stripe charged'))
+				.length;
+		seedPast(12);
+		await job();
+		expect(alerts()).toBe(1);
+		seedPast(13);
+		vi.setSystemTime(new Date('2026-12-11T16:00:00Z'));
+		await job();
+		expect(alerts()).toBe(1);
+		vi.setSystemTime(new Date('2026-12-17T16:00:00Z'));
+		await job();
+		expect(alerts()).toBe(2);
+	});
+
 	it('payments that never get a fee do not keep the others waiting', async () => {
 		seedPast(8);
 		const stuck = ['in_0', 'in_1', 'in_2', 'in_3', 'in_4'];
@@ -249,6 +291,16 @@ describe('stripe-fees: filled in by the daily job', () => {
 });
 
 describe('billing-jobs: Monthly MRR snapshot', () => {
+	it('Scenario: Unusable lease: nothing is saved and the error names it', async () => {
+		seedLease('broken', { tenantIds: [], rent: 'x' as never, startDate: '2026-12-01' });
+		expect((await job()).status).toBe(500);
+		expect(db.peek('finance_snapshots/2026-12')).toBeUndefined();
+		const [run] = (db.peek('_jobs/daily/runs/2026-12-10') as { runs: { errors: string[] }[] }).runs;
+		expect(run.errors).toContain(
+			"could not save this month's MRR: lease broken has no usable rent or start date"
+		);
+	});
+
 	const snapshot = (month: string) => db.peek(`finance_snapshots/${month}`);
 	const runAt = async (time: string) => {
 		vi.setSystemTime(new Date(time));

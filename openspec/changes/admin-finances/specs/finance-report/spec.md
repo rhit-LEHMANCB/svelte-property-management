@@ -92,11 +92,15 @@ The system SHALL show, for each month and for the range, gross as the sum of the
 - **THEN** gross and net are both $1,000.00
 
 ### Requirement: Unknown Stripe fees are disclosed
-The system SHALL say how many online payments in the range have no known Stripe fee, and that net will be lower once they are known.
+The system SHALL say how many online payments in the range have no known Stripe fee, and that net will be lower once they are known. It SHALL say separately how many of them have a fee that is not available and never will be.
 
 #### Scenario: Two unknown
 - **WHEN** two card payments in the range have no known fee
 - **THEN** a notice says net does not yet include Stripe's fee for 2 payments
+
+#### Scenario: Never available
+- **WHEN** Stripe does not have the invoice of a payment in the range, or none was recorded for it
+- **THEN** a notice says its fee is not available, and nothing says it is still to come
 
 #### Scenario: All known
 - **WHEN** every online payment in the range has a known fee

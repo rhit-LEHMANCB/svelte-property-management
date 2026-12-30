@@ -179,13 +179,15 @@ what has been recorded against it; nothing is written by a scheduled job.
    A tenant gets one reminder email per lease per day, listing everything due; late-fee and autopay
    notices are separate emails. A tenant with autopay gets one "autopay will charge" email 7 days
    before instead of the reminders.
+5. Saves the month's MRR so far (`finance_snapshots/{YYYY-MM}`) for the admin finances page.
+6. Looks up what Stripe charged for recorded payments whose fee is still missing, up to 100 a run.
 
 It sends every email once (records in `leases/{id}/notices`). Only one run proceeds at a time (lock
 in `_jobs/daily`). Each run appends a summary to `_jobs/daily/runs/{YYYY-MM-DD}`: the fees charged,
 the emails sent, and any errors and warnings. Check that document if fees or emails seem missing.
 
 Errors and warnings are also logged and emailed to every admin user: an error at most once a day, an
-unchanged warning once a week (`_jobs/daily-alerts` remembers what was sent). Nothing is emailed when
+unchanged warning once a week (a different number of payments does not count as a change) (`_jobs/daily-alerts` remembers what was sent). Nothing is emailed when
 the job does not run, or stops partway through; Cloud Scheduler's own logs show that.
 
 The route accepts `Authorization: Bearer <JOBS_SECRET>` or a signed-in admin, and answers 401 to

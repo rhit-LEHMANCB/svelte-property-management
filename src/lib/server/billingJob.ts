@@ -429,7 +429,7 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 		if (leasesRead) {
 			try {
 				await saveSnapshot(
-					leaseDocs.map((doc) => doc.data() as LeaseDoc),
+					leaseDocs.map((doc) => ({ ...(doc.data() as LeaseDoc), id: doc.id })),
 					now
 				);
 			} catch (err) {
@@ -445,8 +445,8 @@ export async function runDailyJob(now = new Date(), runBy = 'scheduler'): Promis
 				() => extendLock(token).catch(() => undefined)
 			);
 			if (failed > 0) {
-				// The admins are not emailed the same warning daily, so Stripe's wording, which can differ
-				// each time, is only logged.
+				// Stripe's wording can differ each time, which would email the admins the same fault daily
+				// instead of weekly, so it is only logged.
 				console.warn(`Stripe fee lookups failed: ${reason}`);
 				summary.warnings.push(
 					`could not read what Stripe charged for ${failed} ${failed === 1 ? 'payment' : 'payments'} (check that the Stripe key can read invoices, charges and balance transactions)`

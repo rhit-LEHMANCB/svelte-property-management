@@ -63,11 +63,16 @@ export async function storeStripeFee(recordedRef: DocumentReference): Promise<St
 /** How many fees one run looks up; the rest wait for the next. */
 export const MAX_LOOKUPS = 100;
 const AT_ONCE = 5;
+/** Failures in a row after which Stripe is taken to be down, or to refuse the key. */
+const GIVE_UP_AFTER = 5;
+/** No lookup starts later than this into the run, so a slow Stripe cannot keep it from finishing. */
+const TIME_BUDGET_MS = 20_000;
 
 /**
  * Looks up the fees that are missing on these leases' recorded payments, ones never asked for first,
- * so that a payment whose fee never comes cannot keep the others waiting. When a whole group in a
- * row fails, Stripe is taken to be down (or to refuse the key) and the rest is left for the next run.
+ * so that a payment whose fee never comes cannot keep the others waiting. What it does not get to, or
+ * gives up on, is left for the next run. `failed` counts the lookups that failed and, after giving
+ * up, the ones not tried.
  */
 export async function fillInStripeFees(
 	leaseRefs: DocumentReference[],
@@ -86,9 +91,11 @@ export async function fillInStripeFees(
 	}
 	missing.sort((a, b) => a.triedAt.localeCompare(b.triedAt));
 	const wanted = missing.slice(0, MAX_LOOKUPS).map(({ ref }) => ref);
-	let done = 0;
+	const deadline = Date.now() + TIME_BUDGET_MS;
+	let failed = 0;
+	let inARow = 0;
 	let reason: string | undefined;
-	for (let start = 0; start < wanted.length; start += AT_ONCE) {
+	for (let start = 0; start < wanted.length && Date.now() < deadline; start += AT_ONCE) {
 		const group = wanted.slice(start, start + AT_ONCE);
 		const results = await Promise.allSettled(group.map(storeStripeFee));
 		await Promise.all(
@@ -99,14 +106,20 @@ export async function fillInStripeFees(
 				})
 				.map((ref) => ref.set({ stripeFeeTriedAt: now.toISOString() }, { merge: true }))
 		);
-		const failures = results.filter((result) => result.status === 'rejected');
-		done += results.length - failures.length;
-		if (failures.length > 0) {
-			const err: unknown = failures[0].reason;
+		let giveUp = false;
+		for (const result of results) {
+			if (result.status === 'fulfilled') {
+				inARow = 0;
+				continue;
+			}
+			const err: unknown = result.reason;
 			reason ??= err instanceof Error ? err.message : String(err);
-			if (failures.length === AT_ONCE) break;
+			failed += 1;
+			inARow += 1;
+			giveUp ||= inARow >= GIVE_UP_AFTER;
 		}
+		if (giveUp) return { failed: failed + wanted.length - start - group.length, reason };
 		await onProgress();
 	}
-	return { failed: reason === undefined ? 0 : wanted.length - done, reason };
+	return { failed, reason };
 }

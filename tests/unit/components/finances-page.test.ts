@@ -114,7 +114,7 @@ describe('finances page', () => {
 			'Not known yet'
 		);
 		expect(text(card(doc, 'Properties'))).toContain(
-			"Net does not include Stripe's fee for 1 payment yet."
+			"Net does not include Stripe's fee for 1 payment."
 		);
 	});
 
@@ -150,6 +150,28 @@ describe('finances page', () => {
 			'1 lease could not be read and is missing'
 		);
 		expect(doc.querySelector('a[href*="export"]')).toBeNull();
+	});
+
+	it('Scenario: Never available: the notice does not promise a fee that will not come', () => {
+		const doc = show({ leases: [paid({ stripeFeeUnavailable: true })] });
+		const notice = text(doc.querySelector('[data-notice="info"]'));
+		expect(notice).toContain("Stripe's fee for 1 payment is not available");
+		expect(notice).not.toContain('yet');
+		expect(text(card(doc, 'Collected by month').querySelector('tbody tr'))).toContain(
+			'Not available'
+		);
+	});
+
+	it('Scenario: Before the first snapshot: says when history starts, and shows no change', () => {
+		const doc = show({ snapshots: {} });
+		expect(text(card(doc, 'MRR by month'))).toContain('History starts with the first month saved');
+		expect(text(card(doc, 'MRR'))).not.toContain('since');
+	});
+
+	it('says that what Stripe bills separately is not included', () => {
+		expect(text(card(show(), 'Collected by month'))).toContain(
+			'anything it bills separately, such as invoicing fees, is not included'
+		);
 	});
 
 	it('an MRR recorded as $0.00 is shown as recorded', () => {
