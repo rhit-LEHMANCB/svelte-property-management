@@ -16,7 +16,6 @@
 	const modalStore = getModalStore();
 	const lease = $derived(data.lease);
 	const tenantNames = $derived(adminLabels(lease.tenants));
-	const tenants = $derived(lease.tenants.map(({ id }, i) => ({ id, name: tenantNames[i] })));
 	const subtitle = $derived(
 		[
 			data.property.address,
@@ -30,7 +29,7 @@
 			type: 'component',
 			component: {
 				ref: RecordPaymentDialog,
-				props: { leaseId: lease.id, address: data.property.address, tenants }
+				props: { leaseId: lease.id, address: data.property.address, tenants: lease.tenants }
 			}
 		});
 	const voidPayment = (payment: AdminPayment) =>

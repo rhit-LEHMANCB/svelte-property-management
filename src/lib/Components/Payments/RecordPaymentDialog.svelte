@@ -16,6 +16,8 @@
 	import { serverProblem } from '$lib/forms/serverProblem';
 	import { refresh } from '$lib/Hooks/refresh';
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
+	import type { TenantSummary } from '$lib/leaseTypes';
+	import { adminLabels } from '$lib/tenantName';
 	import { getModalStore, getToastStore } from '$lib/ui';
 	import Field from '$lib/Components/Forms/Field.svelte';
 	import Notice from '$lib/Components/Shell/Notice.svelte';
@@ -29,7 +31,7 @@
 		leaseId,
 		address,
 		tenants
-	}: { leaseId: string; address: string; tenants: { id: string; name: string }[] } = $props();
+	}: { leaseId: string; address: string; tenants: TenantSummary[] } = $props();
 
 	const modalStore = getModalStore();
 	const toastStore = getToastStore();
@@ -87,7 +89,8 @@
 		errors[field] ? [errors[field]] : undefined;
 	const hasErrors = $derived(Object.values(errors).some(Boolean));
 	const notice = $derived(preview && inFlightNotice(preview.inFlight));
-	const names = $derived(listNames(tenants.map((tenant) => tenant.name)));
+	const labels = $derived(adminLabels(tenants));
+	const names = $derived(listNames(labels));
 
 	let open = true;
 	let latest = 0;
@@ -346,8 +349,8 @@
 		{#snippet children({ attrs })}
 			<select {...attrs} class="select" bind:value={payerUid}>
 				<option value="">Not recorded</option>
-				{#each tenants as tenant (tenant.id)}
-					<option value={tenant.id}>{tenant.name}</option>
+				{#each tenants as tenant, i (tenant.id)}
+					<option value={tenant.id}>{labels[i]}</option>
 				{/each}
 			</select>
 		{/snippet}

@@ -14,7 +14,7 @@
 	import Card from '$lib/Components/Shell/Card.svelte';
 	import UsersListView from '$lib/Components/Users/UsersListView.svelte';
 	import { viewUserInfoModal } from '$lib/Hooks/modals';
-	import { adminLabel } from '$lib/tenantName';
+	import { adminLabels } from '$lib/tenantName';
 
 	let { data }: { data: PageData } = $props();
 
@@ -52,14 +52,20 @@
 		response: handleResponse
 	};
 
-	const labelOf = ({ data }: DocumentWithId) =>
-		adminLabel({ name: `${data.firstName} ${data.lastName}`, email: data.email });
+	const labels = $derived.by(() => {
+		const people = data.users.map(({ data: user }) => ({
+			name: `${user.firstName} ${user.lastName}`,
+			email: user.email as string
+		}));
+		const shown = adminLabels(people);
+		return new Map(data.users.map(({ id }, i) => [id, shown[i]]));
+	});
 
 	function confirmModal(user: DocumentWithId) {
 		modalStore.trigger({
 			type: 'confirm',
 			title: 'Please Confirm',
-			body: `Are you sure you wish to delete ${labelOf(user)}?`,
+			body: `Are you sure you wish to delete ${user.data.firstName} ${user.data.lastName} (${user.data.email})?`,
 			response: (confirmed: boolean) => {
 				if (confirmed) removeUser(user.id);
 			}
@@ -93,7 +99,7 @@
 		<UsersListView users={data.users}>
 			{#snippet actions(user)}
 				<RowMenu
-					label="Actions for {labelOf(user)}"
+					label="Actions for {labels.get(user.id)}"
 					actions={[
 						{
 							label: 'View More',

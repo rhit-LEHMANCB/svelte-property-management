@@ -33,7 +33,7 @@ The system SHALL answer a failed create or delete of a user or property, a faile
 - **THEN** the response is 500 with "The user could not be created. Please try again." and none of Stripe's text
 
 ### Requirement: Tell accounts apart for admins
-The system SHALL show admins the email next to a person's name while that name is still the placeholder "New User", and next to names that tenants of the same lease share. Maintenance requests keep the name stored when they were sent, which the other tenants of the property also see.
+The system SHALL show admins the email next to a person's name while that name is still the placeholder "New User", and next to a name that two of the people it is shown with share: the tenants of a lease, or all accounts on the Users and Finances pages. The question before deleting a user always includes the email. Maintenance requests keep the name stored when they were sent, which the other tenants of the property also see.
 
 #### Scenario: Two tenants without a name
 - **WHEN** an admin records a payment on a lease whose two tenants are both "New User"

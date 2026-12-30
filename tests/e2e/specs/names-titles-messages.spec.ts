@@ -202,6 +202,27 @@ test.describe('names and messages for admins', () => {
 		await expect(dialog.getByLabel('Amount')).toHaveValue('700');
 	});
 
+	test('Scenario: Two tenants without a name, recording from the Leases tab', async ({ page }) => {
+		await signIn(page, ADMIN);
+		await page.goto(`/admin/properties/${PROPERTY.id}/edit?tab=leases`);
+		await page.waitForLoadState('networkidle');
+		await page
+			.getByRole('list', { name: 'Leases' })
+			.locator(':scope > li')
+			.filter({ hasText: 'twin-a@e2e.test' })
+			.getByRole('button', { name: /^Record payment/ })
+			.click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByLabel('Paid by').getByRole('option')).toHaveText([
+			'Not recorded',
+			'New User (twin-a@e2e.test)',
+			'New User (twin-b@e2e.test)'
+		]);
+		await expect(dialog).toContainText(
+			'Email a receipt to New User (twin-a@e2e.test) and New User (twin-b@e2e.test)'
+		);
+	});
+
 	test('Scenario: Two people without a name: the delete question says which one', async ({
 		page
 	}) => {

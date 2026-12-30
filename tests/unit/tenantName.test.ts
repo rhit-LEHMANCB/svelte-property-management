@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { adminLabel, adminLabels } from '../../src/lib/tenantName';
+import { adminLabels } from '../../src/lib/tenantName';
 import { serverProblem } from '../../src/lib/forms/serverProblem';
 
-describe('adminLabel', () => {
+describe('adminLabels', () => {
 	it.each([
 		['a real name', { name: 'Alex Rivera', email: 'a@e.test' }, 'Alex Rivera'],
 		['the placeholder', { name: 'New User', email: 'a@e.test' }, 'New User (a@e.test)'],
@@ -10,7 +10,7 @@ describe('adminLabel', () => {
 		['neither', { name: '', email: undefined }, 'No name'],
 		['the placeholder without an email', { name: 'New User' }, 'New User']
 	])('%s', (_case, person, label) => {
-		expect(adminLabel(person)).toBe(label);
+		expect(adminLabels([person])).toEqual([label]);
 	});
 
 	it('tells people with the same name apart, and leaves the others alone', () => {
