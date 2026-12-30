@@ -192,7 +192,8 @@ The route accepts `Authorization: Bearer <JOBS_SECRET>` or a signed-in admin, an
 everyone else. To run it by hand, sign in as an admin and run
 `await fetch('/api/jobs/daily', { method: 'POST' })` in the browser console.
 
-**Setup, once per Firebase project** (until it is done, no fees are charged and no emails are sent):
+**Setup, once per Firebase project** (until steps 1 and 2 are done, no fees are charged and no emails
+are sent):
 
 1. Generate a secret (`openssl rand -hex 32`). Add it as `JOBS_SECRET` to the GitHub environment
    (`develop` or `production`) and to the 1Password `.env` item. Every `.env` needs the line, even
@@ -221,7 +222,9 @@ npm run billing-alert -- --project=<project-id> --email=<address>
 The email comes at about 7:05 in winter and 8:05 in summer (Indianapolis time) and repeats daily until
 a scheduled run succeeds. The alert only sees runs from after it was set up, so **expect one email
 within about 10 minutes of the first setup**: it proves that delivery works, and the next scheduled
-run clears it. Only runs started by Cloud Scheduler count, including `gcloud scheduler jobs run`; a run
+run clears it. (Set up between 10:00 and 12:00 UTC, while the day's run is due, it comes just after
+12:00.) After a forced run later in the day, a miss the next morning is emailed 24 hours after that
+forced run instead. Only runs started by Cloud Scheduler count, including `gcloud scheduler jobs run`; a run
 an admin starts from the site does not. Run the command again to change the address. It creates a
 log-based metric, an email channel and an alert policy (`scripts/billing-alert/`).
 

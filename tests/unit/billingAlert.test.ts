@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readArgs } from '../../scripts/billing-alert/args';
 import { alertPolicy, alertQuery, successMetric } from '../../scripts/billing-alert/resources';
 import { setupBillingAlert } from '../../scripts/billing-alert/setup';
 
@@ -81,6 +82,29 @@ describe('billing alert resources', () => {
 		expect(policy.documentation.subject).toBe(
 			'Lehman Family LLC: the daily billing job has not succeeded (p)'
 		);
+	});
+});
+
+describe('readArgs', () => {
+	const good = ['--project=lehman-realty-dev', '--email=owner@example.com'];
+
+	it('reads the project, the address and the dry run flag', () => {
+		expect(readArgs(good)).toEqual({
+			projectId: 'lehman-realty-dev',
+			email: 'owner@example.com',
+			dryRun: false
+		});
+		expect(readArgs([...good, '--dry-run'])).toMatchObject({ dryRun: true });
+		expect(readArgs(['--help'])).toBeNull();
+	});
+
+	it.each([
+		['no project', [good[1]], '--project'],
+		['a project that is not an id', ['--project=a/b', good[1]], '--project'],
+		['no email', [good[0]], '--email'],
+		['an email that is not an address', [good[0], '--email=owner'], '--email']
+	])('refuses %s', (_name, args, message) => {
+		expect(() => readArgs(args)).toThrow(message);
 	});
 });
 

@@ -15,6 +15,10 @@ Each environment SHALL have an alert, independent of the job and the site, that 
 - **WHEN** the first attempt fails and a retry succeeds
 - **THEN** no email is sent by the alert
 
+#### Scenario: Missed run after a late forced run
+- **WHEN** a run was forced later in the day and the next scheduled run is missed
+- **THEN** an email is sent once 24 hours have passed since the forced run
+
 #### Scenario: Problem lasts
 - **WHEN** no run succeeds on the following days either
 - **THEN** the email is sent again each day
