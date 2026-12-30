@@ -6,6 +6,7 @@
 - [x] 1.4 Tell the user when a reset link was used or has expired
 - [x] 1.5 Answer 401 to a sign-in request without a usable token
 - [x] 1.6 Send Stripe's Back links to a static loading page
+- [x] 1.7 Keep the app server's responses out of shared caches
 
 ## 2. Tests
 

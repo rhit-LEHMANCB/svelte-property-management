@@ -8,6 +8,8 @@ test.describe('error pages', () => {
 		for (const path of ['edit', 'leases/new', 'leases/nope']) {
 			const response = await page.goto(`/admin/properties/e2e-no-such-property/${path}`);
 			expect(response?.status(), path).toBe(404);
+			// Hosting's shared cache would otherwise serve this page, with the admin's details, to others.
+			expect(response?.headers()['cache-control'], path).toBe('private, no-cache');
 			await expect(page.getByRole('heading', { level: 1 }), path).toHaveText('Property not found');
 			await expect(page.getByRole('link', { name: 'Users' }).first(), path).toBeVisible();
 		}

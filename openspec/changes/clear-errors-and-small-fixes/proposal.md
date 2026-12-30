@@ -11,6 +11,7 @@ When something goes wrong the app often says nothing useful. Five forms stay sil
 - A used or expired reset link says so and offers a new one.
 - `POST /api/signin` without a usable token answers 401, as a malformed token does.
 - Stripe's Back links lead to a small static loading page, served without the server, which goes on to `/payment`.
+- Responses of the app server are marked private. Hosting cached 404 pages for 10 minutes and served them to other visitors, which is also why a tenant could tell a missing property from an existing one (#197).
 - The phone field in Contact info drops a pasted country code instead of the last digit.
 
 ## Impact
