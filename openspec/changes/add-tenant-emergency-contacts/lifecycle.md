@@ -53,6 +53,8 @@ Accepted preflight gaps: none
 ## Design pass
 2026-12-29. Design: https://claude.ai/artifact/TJbThxiwHmUSQLqdRU4D14 (private). 8 screens at desktop and phone width, images in `design/`. Decisions are in `design-notes.md`.
 
+Revised at the user's request before approval: the contacts no longer sit in panels inside the card.
+
 ## Preflight
 2026-12-29, on the code before this change. GitHub backend: `gh`.
 

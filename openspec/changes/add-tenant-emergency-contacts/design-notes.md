@@ -17,7 +17,7 @@
 
 - **Place on Profile:** left column under "Contact info". On phones the order is Contact info, Emergency contacts, Profile picture, Password.
 - **Intro text:** "Who should we call if there is an emergency and we cannot reach you? Only you and your property manager can see this."
-- **Contacts** are two light panels titled "First contact" and "Second contact". Name and Relationship share a row, then Phone and "Email (optional)"; all four stack on phones.
+- **Contacts** sit directly on the card, with no panel or box of their own (no card within a card). Each has a bold heading, "First contact" and "Second contact", and a thin divider line separates the second from the first. Name and Relationship share a row, then Phone and "Email (optional)"; all four stack on phones.
 - **Second contact** is hidden until "Add a second contact" is pressed. "Remove" clears and hides it, and takes effect on save. It starts open when one is saved.
 - **Save button** says "Save contacts", so it differs from "Save" under Contact info.
 - **Field errors:** "Please enter a name", "Please say how you know them", "Please enter a valid phone number", "Please enter a valid email".
