@@ -1,0 +1,82 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-30T05:30:12.261Z"
+ },
+ "title": "Admin finances page mockup",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 2566,
+   "title": "Finances: a year of data, desktop"
+  },
+  "finances-data-phone.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 390,
+   "h": 4126,
+   "title": "Finances: a year of data, phone"
+  },
+  "finances-gaps-desktop.dc.html": {
+   "x": 1830,
+   "y": 0,
+   "w": 1280,
+   "h": 2730,
+   "title": "Finances: just launched, with gaps, desktop"
+  },
+  "finances-gaps-phone.dc.html": {
+   "x": 3190,
+   "y": 0,
+   "w": 390,
+   "h": 4386,
+   "title": "Finances: just launched, with gaps, phone"
+  },
+  "finances-empty-desktop.dc.html": {
+   "x": 3660,
+   "y": 0,
+   "w": 1280,
+   "h": 951,
+   "title": "Finances: nothing yet, desktop"
+  },
+  "finances-empty-phone.dc.html": {
+   "x": 5020,
+   "y": 0,
+   "w": 390,
+   "h": 1089,
+   "title": "Finances: nothing yet, phone"
+  },
+  "admin-home-desktop.dc.html": {
+   "x": 5490,
+   "y": 0,
+   "w": 1280,
+   "h": 573,
+   "title": "Admin home: new Finances card, desktop"
+  },
+  "admin-home-phone.dc.html": {
+   "x": 6850,
+   "y": 0,
+   "w": 390,
+   "h": 689,
+   "title": "Admin home: new Finances card, phone"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "finances-data-phone.dc.html",
+  "finances-gaps-desktop.dc.html",
+  "finances-gaps-phone.dc.html",
+  "finances-empty-desktop.dc.html",
+  "finances-empty-phone.dc.html",
+  "admin-home-desktop.dc.html",
+  "admin-home-phone.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

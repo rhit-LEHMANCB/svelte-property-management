@@ -1,0 +1,102 @@
+# Lifecycle: admin-finances
+
+- Branch: `feat/admin-finances`
+- Stage: 2 Propose, design pass, preflight
+- Review round: 0 of 5
+- QA cycle: 0 of 3
+- Started: 2026-12-30
+
+## Interview summary
+(confirmed by the user: yes, 2026-12-30)
+
+**Goal.** Admins get one page, `/admin/finances`, that shows recurring rent, money collected (gross and net of Stripe's real fees), what is owed, and how each property is doing. Today this can only be pieced together lease by lease.
+
+**In scope**
+- **MRR:** the full monthly rent of every lease in effect today, paid or not. Late fees, deposits and upcoming leases are excluded.
+- **MRR history:** the daily job saves one snapshot per month. History starts when this ships; earlier months show no value.
+- **Collected by month:** chart and table of rent, late fees, deposit money kept and transaction fees paid by tenants. Gross is their sum; net is gross minus what Stripe actually charged.
+- **Stripe fees:** the actual fee of each online payment is looked up in Stripe and stored, for new and past payments.
+- **Outstanding:** total owed and how much is overdue, then each owing lease with its amount, oldest due date, days overdue and a link to its payments.
+- **Per property:** occupied or vacant, monthly rent, collected in the selected range, and owed now.
+- **Occupancy and deposits:** occupied vs vacant count, listed rent of vacant properties, total deposits held.
+- **Range:** last 12 months (default), this year, and each earlier year with data. It affects collected figures and history; MRR, owed, occupancy and deposits are always as of now.
+- **CSV:** one row per month of the selected range, with each category, gross, Stripe fees, net and MRR.
+- A "Finances" entry in the admin navigation and a card on admin home.
+
+**Out of scope.** Expenses and profit, Stripe refunds and dispute fees (the app does not record them today), per-payment export, tenant names in the export, custom date ranges, estimated MRR for past months, forecasts.
+
+**Roles.** Admins only, for the page and the CSV, enforced on the server. Tenants are refused; signed-out users go to sign-in. No tenant-visible change.
+
+**Data**
+- `leases/{id}/recorded_invoices/{invoiceId}` gains the Stripe fee in cents. Written after the webhook records the payment; the daily job fills in any that are missing, which also backfills past payments.
+- New server-only collection for monthly MRR snapshots, updated by each daily run, so a finished month keeps its last value.
+- Firestore rules stay closed to clients. No migration.
+
+**Behavior and edge cases**
+- Money counts in the month it was received (Eastern time). Bank payments count on the day the tenant started them, as the app already dates them. Stripe's fee counts in the same month as its payment.
+- Deposits received are never income. Deductions kept count in the month the settlement was recorded.
+- Voided payments are excluded. Pending bank and autopay payments are not collected until they settle.
+- Amounts with no recorded date are in no month; the page states their total.
+- If some Stripe fees are not known yet, the page says for how many payments, so net is not read as final. A failed fee lookup never blocks recording a payment or fails the daily job.
+- Rent payable but not yet due (the app's 7-day window) counts as owed, not overdue. Ended leases that still owe are listed.
+- One unreadable lease is skipped with a visible warning instead of failing the page.
+- No data: the page shows zeros and empty messages.
+
+**Acceptance examples**
+- WHEN two current leases rent for $1,000 and $1,500 and a third starts next month, THEN MRR is $2,500.
+- WHEN December rent is paid on January 3, THEN it is in January's collected rent.
+- WHEN a $1,000 card payment has a $30 transaction fee and Stripe charged $30.17, THEN gross is $1,030.00 and net is $999.83.
+- WHEN a $1,200 deposit is paid and $200 of it is later kept, THEN only $200 is ever income.
+- WHEN a tenant opens the page or the CSV address, THEN they are refused and get no figures.
+
+**Rollout.** No new variables or secrets. The Stripe key in each environment must be able to read invoices, charges and balance transactions (a restricted key may need that added). Production fees are real only once Stripe live mode is on (#98).
+
+**Assumptions.** Gross includes the transaction fees tenants pay, since Stripe's fee is taken out of that same money. A property counts as occupied when it has a current lease. Two current leases on one property both count toward MRR.
+
+**Touches UI:** yes, so stage 2 includes a design pass.
+
+## Gate A
+Approved: no
+Accepted preflight gaps: none
+
+## Design pass
+
+Made 2026-12-30: https://claude.ai/artifact/PHR5CEHddDhBVsEbxAYkoz (private). Reference images in `design/`, decisions in `design-notes.md`.
+
+- Four tiles as of today, then a range row, two charts with tables, then Outstanding and Properties.
+- The collected chart has two parts (Rent, Other income); the table has every category.
+- Months without a known Stripe fee or MRR snapshot say so and never show zero.
+
+## Preflight
+
+Checked 2026-12-30. GitHub backend: `gh`.
+
+| Check | Result |
+| --- | --- |
+| GitHub login (`repo`, `workflow`) | Pass |
+| Commit and push to `origin` | Pass (this branch) |
+| Playwright `qa` project and browsers | Pass |
+| QA credentials in `.env.qa` (set, untracked) | Pass. Windows has no mode 600 |
+| Dev deploy workflow on `develop` | Pass (last 3 runs) |
+| ESLint, unit and handler tests | Pass |
+| Prettier | Pass with `--end-of-line auto`; this checkout has CRLF line endings, CI does not |
+| Type check | Pass with a placeholder `JOBS_SECRET`, which local `.env` lacks |
+| Build | Fails with local `.env` (its `FB_PRIVATE_KEY` format); passes with throwaway values, as the e2e setup uses |
+| Java and emulators | Pass (home and smoke e2e specs, 4 tests) |
+| Secrets in the `develop` environment | Pass, no new ones needed |
+| Dev Stripe key can read charges and balance transactions | Not checkable from here; the key is a GitHub secret |
+
+## Review rounds
+(none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
+
+## Out-of-scope observations
+(only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
+
+## QA report
+(filled in stage 6; link to the QA evidence branch)
+
+## Verification checklist for the human
+(filled in stage 7)
+
+## Halted
+(only if the run halted: stage, reason, evidence, next step for a human)
