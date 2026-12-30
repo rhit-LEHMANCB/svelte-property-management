@@ -4,13 +4,14 @@ import type { PageServerLoad } from './$types';
 import { error, redirect } from '@sveltejs/kit';
 import { maintenanceSchema } from '$lib/schemas';
 import { adminDB } from '$lib/server/admin';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import type { MaintenanceRequest } from '../../../app';
 import { getUserIdOrError } from '$lib/server/authHelpers';
 import { currentTenancy, loadTenantLeases } from '$lib/server/leases';
+import { emailNewRequest, tenantRequests } from '$lib/server/maintenance';
 
 export const load = (async (event) => {
-	getUserIdOrError(event.locals.userID);
+	const uid = getUserIdOrError(event.locals.userID);
 
 	const { userProperty, userLeases = [] } = await event.parent();
 
@@ -28,43 +29,11 @@ export const load = (async (event) => {
 		};
 	}
 
-	const maintenanceRequestQuery = adminDB
-		.collection('maintenance')
-		.where('propertyId', '==', userProperty.id);
-	const openMaintenanceRequests = (
-		await maintenanceRequestQuery
-			.where('status', '==', 'Open')
-			.orderBy('dateAdded', 'desc')
-			.limit(5)
-			.get()
-	).docs.map((request) => {
-		const data = request.data();
-		const dateAdded = data.dateAdded as Timestamp;
-		const dateClosed = data.dateClosed as Timestamp;
-		return {
-			...data,
-			id: request.id,
-			dateAdded: dateAdded ? dateAdded.toDate() : undefined,
-			dateClosed: dateClosed ? dateClosed.toDate() : undefined
-		} as MaintenanceRequest;
-	});
-	const closedMaintenanceRequests = (
-		await maintenanceRequestQuery
-			.where('status', '==', 'Closed')
-			.orderBy('dateClosed', 'desc')
-			.limit(5)
-			.get()
-	).docs.map((request) => {
-		const data = request.data();
-		const dateAdded = data.dateAdded as Timestamp;
-		const dateClosed = data.dateClosed as Timestamp;
-		return {
-			...data,
-			id: request.id,
-			dateAdded: dateAdded ? dateAdded.toDate() : undefined,
-			dateClosed: dateClosed ? dateClosed.toDate() : undefined
-		} as MaintenanceRequest;
-	});
+	const tenant = { uid, propertyId: userProperty.id, leases: userLeases };
+	const [openMaintenanceRequests, closedMaintenanceRequests] = await Promise.all([
+		tenantRequests('Open', tenant),
+		tenantRequests('Closed', tenant)
+	]);
 
 	const form = await superValidate(zod(maintenanceSchema));
 	return {
@@ -100,14 +69,21 @@ export const actions = {
 			throw error(500, 'Failed to find submitter data.');
 		}
 
-		await adminDB.collection('maintenance').add({
+		const name = `${submitter.firstName} ${submitter.lastName}`;
+		const created = await adminDB.collection('maintenance').add({
 			...form.data,
 			status: 'Open',
 			propertyId,
 			propertyAddress,
 			dateAdded: FieldValue.serverTimestamp(),
-			submitter: `${submitter.firstName} ${submitter.lastName}`
+			submitter: name,
+			submitterId: userId
 		});
+		await emailNewRequest(
+			created.id,
+			{ ...form.data, propertyAddress },
+			{ name, email: submitter.email }
+		);
 
 		return message(form, 'Form submitted');
 	}

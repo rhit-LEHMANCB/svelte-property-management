@@ -11,7 +11,9 @@ import {
 	renderManualPaymentReceipt,
 	renderManualPaymentVoided,
 	renderPasswordResetEmail,
-	renderWelcomeEmail
+	renderWelcomeEmail,
+	renderMaintenanceClosedEmail,
+	renderMaintenanceRequestEmail
 } from '$lib/server/email-templates';
 
 const LINK = 'https://example.test/reset?mode=resetPassword&oobCode=a"b';
@@ -322,5 +324,36 @@ describe('billing-jobs: Problems reach the admins (email)', () => {
 		expect(renderJobProblemsEmail({ date: '2026-11-07', problems: ['x'], link: '' }).subject).toBe(
 			'Daily billing job: 1 problem needs attention'
 		);
+	});
+});
+
+describe('maintenance request emails', () => {
+	const link = 'https://example.test/maintenance';
+	const typed = 'It <b>drips</b>.\r\nAll "night" & day.';
+	const shown = 'It &lt;b&gt;drips&lt;/b&gt;.<br>All &quot;night&quot; &amp; day.';
+
+	it('Scenario: Typed text is escaped, keeps its line breaks, and cannot break the subject line', () => {
+		const created = renderMaintenanceRequestEmail({
+			subject: 'Sink\r\nBcc: x <i>',
+			description: typed,
+			propertyAddress: '1 Main St',
+			tenant: 'Tom <Tenant>',
+			link
+		});
+		const closed = renderMaintenanceClosedEmail({
+			subject: 'Sink\r\nBcc: x <i>',
+			workDone: typed,
+			propertyAddress: '1 Main St',
+			link
+		});
+		expect(created.subject).toBe('New maintenance request: Sink Bcc: x <i>');
+		expect(closed.subject).toBe('Maintenance request closed: Sink Bcc: x <i>');
+		expect(created.html).toContain('Tom &lt;Tenant&gt;');
+		for (const { html, text } of [created, closed]) {
+			expect(html).toContain(shown);
+			expect(html).not.toMatch(/<b>|<i>/);
+			expect(text).toContain(typed);
+			expect(text).toContain('Lehman Family LLC');
+		}
 	});
 });

@@ -71,6 +71,20 @@ describe('user-profile: edit contact information (profile contact action)', () =
 		expect(db.peek('users/t1')?.email).toBe('tess@example.com');
 	});
 
+	it('Scenario: Sign-in email differs from the profile: the password is checked against the sign-in email', async () => {
+		seedTenant('t1', { stripeID: 'cus_t1' });
+		services.auth.getUser.mockResolvedValue({ uid: 't1', email: 'signin@example.com' });
+		services.stripe.customers.update.mockRejectedValueOnce(new Error('stripe down'));
+
+		await call(actions.contact, { userID: 't1', form: withPassword });
+
+		expect(services.verifyPassword).toHaveBeenCalledWith('signin@example.com', VALID_PASSWORD);
+		// A failed save puts the sign-in email back, not the profile's.
+		expect(services.auth.updateUser).toHaveBeenLastCalledWith('t1', {
+			email: 'signin@example.com'
+		});
+	});
+
 	it('Scenario: Email change without the right password writes nothing', async () => {
 		seedTenant('t1', { firstName: 'Tom' });
 

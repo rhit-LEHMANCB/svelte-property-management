@@ -55,13 +55,17 @@ export const actions = {
 		}
 
 		const emailChanged = contact.email !== previous.email;
+		// The address the account signs in with. It can differ from the profile's, and the password only
+		// matches this one.
+		let signInEmail: string = previous.email;
 
 		if (emailChanged) {
 			const unverified = () =>
 				message(form, 'Could not verify your password. Please try again.', { status: 500 });
 			let check: Awaited<ReturnType<typeof verifyPassword>> | null;
 			try {
-				check = currentPassword ? await verifyPassword(previous.email, currentPassword) : null;
+				signInEmail = (await adminAuth.getUser(userId)).email ?? previous.email;
+				check = currentPassword ? await verifyPassword(signInEmail, currentPassword) : null;
 			} catch (err) {
 				console.log(err instanceof Error ? err.message : err);
 				return unverified();
@@ -85,7 +89,7 @@ export const actions = {
 		try {
 			if (emailChanged) {
 				await adminAuth.updateUser(userId, { email: contact.email });
-				undo.push(() => adminAuth.updateUser(userId, { email: previous.email }));
+				undo.push(() => adminAuth.updateUser(userId, { email: signInEmail }));
 			}
 
 			if (previous.stripeID) {

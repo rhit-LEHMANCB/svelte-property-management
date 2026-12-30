@@ -23,6 +23,11 @@ if (isQa) {
 	if (typeof process.loadEnvFile !== 'function') {
 		throw new Error('QA runs need Node 22 or newer (run `nvm use`).');
 	}
+	// Workers load this file too, and this is how they know; so any way of starting a QA run works.
+	process.env.PLAYWRIGHT_QA = '1';
+	// A failed test would otherwise save a snapshot of the page, with the password typed into it, in
+	// test-results/<test>/error-context.md.
+	process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 	try {
 		process.loadEnvFile('.env.qa');
 	} catch (error) {
@@ -30,6 +35,12 @@ if (isQa) {
 			throw new Error(`Could not read .env.qa: ${(error as Error).message}`, { cause: error });
 		}
 		// No file: the variables must come from the environment.
+	}
+	// Values copied from a password manager can end in spaces, which would fail every sign-in.
+	for (const role of ['ADMIN', 'TENANT']) {
+		for (const name of [`QA_${role}_EMAIL`, `QA_${role}_PASSWORD`]) {
+			if (process.env[name]) process.env[name] = process.env[name].trim();
+		}
 	}
 }
 

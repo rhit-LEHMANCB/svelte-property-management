@@ -18,7 +18,8 @@ const auth = {
 	createSessionCookie: vi.fn(),
 	verifySessionCookie: vi.fn(),
 	generatePasswordResetLink: vi.fn(),
-	getUserByEmail: vi.fn()
+	getUserByEmail: vi.fn(),
+	getUser: vi.fn()
 };
 
 const storageLog = {
@@ -77,6 +78,11 @@ function reset() {
 	}));
 	auth.createSessionCookie.mockReset().mockResolvedValue('session-cookie-value');
 	auth.verifySessionCookie.mockReset().mockResolvedValue({ uid: 'user-1' });
+	// The sign-in email is the profile's, unless a test makes them differ.
+	auth.getUser.mockReset().mockImplementation(async (uid: string) => ({
+		uid,
+		email: db.peek(`users/${uid}`)?.email
+	}));
 	auth.getUserByEmail
 		.mockReset()
 		.mockImplementation(async (email: string) => ({ uid: 'user-by-email', email }));

@@ -5,6 +5,7 @@
 	import type { MaintenanceRequest } from '../../../../app';
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
 	import { refresh } from '$lib/Hooks/refresh';
+	import { serverProblem } from '$lib/forms/serverProblem';
 	import DataList, { type DataColumn } from '$lib/Components/DataList/DataList.svelte';
 	import EmptyState from '$lib/Components/DataList/EmptyState.svelte';
 	import PageHeader from '$lib/Components/Shell/PageHeader.svelte';
@@ -45,7 +46,9 @@
 		modalStore.trigger({
 			type: 'prompt',
 			title: 'Close Maintenance Request',
-			body: `Please provide the work you completed to close this maintenance request.`,
+			body: `Please provide the work you completed to close this maintenance request.${
+				request.emailsSubmitter ? ' It is emailed to the tenant who sent the request.' : ''
+			}`,
 			response: (workDone: string) => {
 				if (workDone) closeRequest(workDone, request.id);
 			}
@@ -60,12 +63,19 @@
 			},
 			body: JSON.stringify({ workDone })
 		});
+		const body = await response.json().catch(() => null);
 		if (response.ok) {
 			successToast('Successfully closed request.', toastStore);
-			refresh();
+			if (body?.emailFailed)
+				errorToast('The request is closed, but the tenant could not be emailed.', toastStore);
 		} else {
-			errorToast('Error closing request.', toastStore);
+			errorToast(
+				serverProblem(body, 'The request could not be closed. Please try again.'),
+				toastStore
+			);
 		}
+		// After a refusal too: another admin may have closed or removed it.
+		refresh();
 	}
 </script>
 
