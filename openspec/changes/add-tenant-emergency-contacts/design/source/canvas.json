@@ -1,0 +1,175 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-30T01:23:45.750Z"
+ },
+ "title": "Tenant emergency contacts mockup",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 1085,
+   "title": "Profile: nothing saved yet, desktop"
+  },
+  "profile-empty-phone.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 390,
+   "h": 1675,
+   "title": "Profile: nothing saved yet, phone"
+  },
+  "profile-errors-desktop.dc.html": {
+   "x": 1830,
+   "y": 0,
+   "w": 1280,
+   "h": 1381,
+   "title": "Profile: incomplete contacts, desktop"
+  },
+  "profile-errors-phone.dc.html": {
+   "x": 3190,
+   "y": 0,
+   "w": 390,
+   "h": 2051,
+   "title": "Profile: incomplete contacts, phone"
+  },
+  "profile-saved-desktop.dc.html": {
+   "x": 3660,
+   "y": 0,
+   "w": 1280,
+   "h": 1249,
+   "title": "Profile: two contacts saved, desktop"
+  },
+  "profile-saved-phone.dc.html": {
+   "x": 5020,
+   "y": 0,
+   "w": 390,
+   "h": 2051,
+   "title": "Profile: two contacts saved, phone"
+  },
+  "dashboard-missing-desktop.dc.html": {
+   "x": 0,
+   "y": 2471,
+   "w": 1280,
+   "h": 773,
+   "title": "Dashboard: missing, desktop"
+  },
+  "dashboard-missing-phone.dc.html": {
+   "x": 1360,
+   "y": 2471,
+   "w": 390,
+   "h": 1256,
+   "title": "Dashboard: missing, phone"
+  },
+  "dashboard-onfile-desktop.dc.html": {
+   "x": 1830,
+   "y": 2471,
+   "w": 1280,
+   "h": 801,
+   "title": "Dashboard: on file, desktop"
+  },
+  "dashboard-onfile-phone.dc.html": {
+   "x": 3190,
+   "y": 2471,
+   "w": 390,
+   "h": 1284,
+   "title": "Dashboard: on file, phone"
+  },
+  "users-markers-desktop.dc.html": {
+   "x": 0,
+   "y": 4175,
+   "w": 1280,
+   "h": 637,
+   "title": "Users list: markers, desktop"
+  },
+  "users-markers-phone.dc.html": {
+   "x": 1360,
+   "y": 4175,
+   "w": 390,
+   "h": 1081,
+   "title": "Users list: markers, phone"
+  },
+  "modal-onfile-desktop.dc.html": {
+   "x": 0,
+   "y": 5676,
+   "w": 640,
+   "h": 433,
+   "title": "User details: on file, desktop"
+  },
+  "modal-onfile-phone.dc.html": {
+   "x": 720,
+   "y": 5676,
+   "w": 390,
+   "h": 385,
+   "title": "User details: on file, phone"
+  },
+  "modal-none-desktop.dc.html": {
+   "x": 1190,
+   "y": 5676,
+   "w": 640,
+   "h": 360,
+   "title": "User details: none on file, desktop"
+  },
+  "modal-none-phone.dc.html": {
+   "x": 1910,
+   "y": 5676,
+   "w": 390,
+   "h": 360,
+   "title": "User details: none on file, phone"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "profile-empty-phone.dc.html",
+  "profile-errors-desktop.dc.html",
+  "profile-errors-phone.dc.html",
+  "profile-saved-desktop.dc.html",
+  "profile-saved-phone.dc.html",
+  "dashboard-missing-desktop.dc.html",
+  "dashboard-missing-phone.dc.html",
+  "dashboard-onfile-desktop.dc.html",
+  "dashboard-onfile-phone.dc.html",
+  "users-markers-desktop.dc.html",
+  "users-markers-phone.dc.html",
+  "modal-onfile-desktop.dc.html",
+  "modal-onfile-phone.dc.html",
+  "modal-none-desktop.dc.html",
+  "modal-none-phone.dc.html"
+ ],
+ "notes": {
+  "profile": {
+   "x": 0,
+   "y": -240,
+   "text": "Tenant profile (new: the Emergency contacts card)",
+   "kind": "title1",
+   "maxW": 2400
+  },
+  "dashboard": {
+   "x": 0,
+   "y": 2231,
+   "text": "Tenant dashboard (new: the Emergency contacts card)",
+   "kind": "title1",
+   "maxW": 2400
+  },
+  "users": {
+   "x": 0,
+   "y": 3935,
+   "text": "Admin users list (changed: markers)",
+   "kind": "title1",
+   "maxW": 2400
+  },
+  "modal": {
+   "x": 0,
+   "y": 5436,
+   "text": "Admin user details (changed: Emergency Info tab)",
+   "kind": "title1",
+   "maxW": 2400
+  }
+ },
+ "designSystems": []
+}
