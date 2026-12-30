@@ -301,6 +301,33 @@ describe('user-management: user directory (admin users page load)', () => {
 		expect(property('admin-1')).toBeNull();
 	});
 
+	it('says who is on a current lease, even when its property has no address record', async () => {
+		seedAdmin('admin-1');
+		for (const id of ['t-now', 't-old', 't-soon', 't-none']) seedTenant(id);
+		seedLease('current', {
+			propertyId: 'gone',
+			tenantIds: ['t-now'],
+			startDate: '2020-01-01'
+		});
+		seedLease('ended', { tenantIds: ['t-old'], startDate: '2020-01-01', endDate: '2020-12-31' });
+		seedLease('upcoming', { tenantIds: ['t-soon'], startDate: '2090-01-01' });
+
+		const { data } = await call(usersLoad, { userID: 'admin-1' });
+
+		expect(
+			Object.fromEntries(
+				data.users.map((u: { id: string; hasCurrentLease: boolean }) => [u.id, u.hasCurrentLease])
+			)
+		).toEqual({
+			'admin-1': false,
+			't-now': true,
+			't-old': false,
+			't-soon': false,
+			't-none': false
+		});
+		expect(data.users.find((u: { id: string }) => u.id === 't-now').property).toBeNull();
+	});
+
 	it('Scenario: a non-admin is rejected with 401', async () => {
 		seedTenant('tenant-1');
 

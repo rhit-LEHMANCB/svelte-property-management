@@ -8,6 +8,7 @@
 	import Card from '$lib/Components/Shell/Card.svelte';
 	import FormActions from '$lib/Components/Shell/FormActions.svelte';
 	import Notice from '$lib/Components/Shell/Notice.svelte';
+	import EmergencyContactsForm from '$lib/Components/Forms/EmergencyContactsForm.svelte';
 	import Field from '$lib/Components/Forms/Field.svelte';
 	import { errorsAfterSubmit } from '$lib/forms/errorsAfterSubmit';
 	import { formProblem } from '$lib/forms/formProblem';
@@ -40,6 +41,8 @@
 	} = superForm(data.form, {
 		// The default reset puts back the values the page first loaded with, which are stale after a save.
 		resetForm: false,
+		// Saving another form on this page reloads its data; keep what is typed here.
+		applyAction: 'never',
 		validators: zodClient(profileSchema),
 		onSubmit: () => markSubmitted(),
 		onUpdated({ form: updated }) {
@@ -98,54 +101,59 @@
 <PageBody>
 	<PageHeader title="Profile" subtitle="Your contact details, photo and password." />
 	<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-		<Card title="Contact info">
-			<form method="POST" action="?/contact" use:enhanceContact class="space-y-4" novalidate>
-				{@render textField('First Name', 'firstName', 'text', 'given-name')}
-				{@render textField('Last Name', 'lastName', 'text', 'family-name')}
-				{@render textField('Email', 'email', 'email', 'email')}
-				{#if emailChanged}
-					<Field
-						label="Current password"
-						hint="(required to change your email)"
-						errors={$shown.currentPassword}
-					>
+		<div class="flex flex-col gap-4">
+			<Card title="Contact info">
+				<form method="POST" action="?/contact" use:enhanceContact class="space-y-4" novalidate>
+					{@render textField('First Name', 'firstName', 'text', 'given-name')}
+					{@render textField('Last Name', 'lastName', 'text', 'family-name')}
+					{@render textField('Email', 'email', 'email', 'email')}
+					{#if emailChanged}
+						<Field
+							label="Current password"
+							hint="(required to change your email)"
+							errors={$shown.currentPassword}
+						>
+							{#snippet children({ attrs, invalid })}
+								<input
+									{...attrs}
+									class:input-error={invalid}
+									name="currentPassword"
+									bind:value={$form.currentPassword}
+									autocomplete="current-password"
+									class="input"
+									title="Current password"
+									type="password"
+								/>
+							{/snippet}
+						</Field>
+					{/if}
+					<Field label="Phone Number" errors={$shown.phoneNumber}>
 						{#snippet children({ attrs, invalid })}
 							<input
 								{...attrs}
-								class:input-error={invalid}
-								name="currentPassword"
-								bind:value={$form.currentPassword}
-								autocomplete="current-password"
+								bind:this={phoneInput}
+								name="phoneNumber"
+								bind:value={$form.phoneNumber}
+								autocomplete="tel"
 								class="input"
-								title="Current password"
-								type="password"
+								class:input-error={invalid}
+								title="Phone Number"
+								type="tel"
 							/>
 						{/snippet}
 					</Field>
-				{/if}
-				<Field label="Phone Number" errors={$shown.phoneNumber}>
-					{#snippet children({ attrs, invalid })}
-						<input
-							{...attrs}
-							bind:this={phoneInput}
-							name="phoneNumber"
-							bind:value={$form.phoneNumber}
-							autocomplete="tel"
-							class="input"
-							class:input-error={invalid}
-							title="Phone Number"
-							type="tel"
-						/>
-					{/snippet}
-				</Field>
-				{#if problem}
-					<Notice tone="error"><p>{problem}</p></Notice>
-				{/if}
-				<FormActions>
-					<button type="submit" class="btn preset-filled-primary-500">Save</button>
-				</FormActions>
-			</form>
-		</Card>
+					{#if problem}
+						<Notice tone="error"><p>{problem}</p></Notice>
+					{/if}
+					<FormActions>
+						<button type="submit" class="btn preset-filled-primary-500">Save</button>
+					</FormActions>
+				</form>
+			</Card>
+			{#if data.emergencyForm}
+				<EmergencyContactsForm data={data.emergencyForm} />
+			{/if}
+		</div>
 		<div class="flex flex-col gap-4">
 			<Card title="Profile picture">
 				<form

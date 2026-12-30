@@ -41,7 +41,9 @@ export const load = (async (event) => {
 			return {
 				id: user.id,
 				data: user.data(),
-				property: propertyId && address ? { id: propertyId, address } : null
+				property: propertyId && address ? { id: propertyId, address } : null,
+				// Not taken from `property`, which is null when the property has no address record.
+				hasCurrentLease: currentLease.has(user.id)
 			};
 		})
 	};

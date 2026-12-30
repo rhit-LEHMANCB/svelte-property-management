@@ -90,6 +90,31 @@ describe('home-dashboards: Tenant summary tiles', () => {
 	});
 });
 
+describe('home-dashboards: Tenant emergency contacts card', () => {
+	it('Scenario: On file: gives the card only names and relationships', async () => {
+		seedTenant('t1', {
+			emergencyContacts: [
+				{ name: 'Maria Rivera', relationship: 'Mother', phoneNumber: '(555) 555-0142', email: '' }
+			]
+		});
+
+		const { data } = await dashboardOf('t1');
+
+		expect(data.summary.emergencyContacts).toEqual([
+			{ name: 'Maria Rivera', relationship: 'Mother' }
+		]);
+	});
+
+	it('Scenario: Missing, for a tenant with no lease', async () => {
+		seedTenant('t1');
+
+		const { data } = await dashboardOf('t1');
+
+		expect(data.noLease).toBe(true);
+		expect(data.summary.emergencyContacts).toEqual([]);
+	});
+});
+
 describe('home-dashboards: Admin needs-attention list', () => {
 	it('Scenario: Counts open requests, deposits to settle and failed autopay that is still owed', async () => {
 		seedAdmin('a1');
