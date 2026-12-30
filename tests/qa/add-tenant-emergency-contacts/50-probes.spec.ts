@@ -32,12 +32,7 @@ const overflow = (page: Page, sel: string) =>
 				overflowing: out.length
 			};
 		});
-const one = {
-	name: 'qa-contact',
-	relationship: 'qa-mother',
-	phoneNumber: '(555) 555-0101',
-	email: 'qa1@example.com'
-};
+const one = q.C1;
 
 test('probe: long names, markup, phone width, dark', async ({ page, baseURL, browser }) => {
 	await q.signInAs(page, 'tenant');
@@ -117,7 +112,7 @@ test('probe: long names, markup, phone width, dark', async ({ page, baseURL, bro
 				)
 			)
 	);
-	// restore readable data
+	// readable two-contact data for the dark mode shots; restored at the end
 	await q.post(
 		page,
 		{
@@ -151,10 +146,26 @@ test('probe: long names, markup, phone width, dark', async ({ page, baseURL, bro
 	await q.shotEl(admin, d, 'probe-dark-modal');
 	console.log('dark link', JSON.stringify(await q.colors(d.locator('a').first())));
 	await q.setDark(admin, false);
+	await q.post(page, one, baseURL!);
+	await q.go(page, '/profile');
+	expect(await q.values(page)).toEqual(one);
 });
 
-test('probe: keyboard only, focus, remove with errors, double submit', async ({ page }) => {
+test('probe: keyboard only, focus, remove with errors, double submit', async ({
+	page,
+	baseURL
+}) => {
 	await q.signInAs(page, 'tenant');
+	await q.post(
+		page,
+		{
+			...one,
+			secondName: 'qa-second',
+			secondRelationship: 'qa-friend',
+			secondPhoneNumber: '(555) 555-0102'
+		},
+		baseURL!
+	);
 	await q.go(page, '/profile');
 	// tab order through the card
 	await q.f(page, 'name').focus();
@@ -200,6 +211,40 @@ test('probe: keyboard only, focus, remove with errors, double submit', async ({ 
 	console.log('posts after Enter + double click', posts);
 	await q.go(page, '/profile');
 	console.log('stored', JSON.stringify(await q.values(page)));
+	// a slow save: is a second submit possible while the first is pending?
+	let slow = 0;
+	await page.route('**/profile?/emergency', async (r) => {
+		slow++;
+		await new Promise((done) => setTimeout(done, 3000));
+		await r.continue();
+	});
+	await q.saveBtn(page).click();
+	await page.waitForTimeout(500);
+	console.log('while pending: button enabled', await q.saveBtn(page).isEnabled());
+	await q.saveBtn(page).click();
+	await page.waitForTimeout(7000);
+	console.log('posts from two clicks during a slow save', slow);
+	await page.unroute('**/profile?/emergency');
+	// Delete key in front of punctuation
+	await q.go(page, '/profile');
+	const phone = q.f(page, 'phoneNumber');
+	for (const [label, pos] of [
+		['before "("', 0],
+		['before ")"', 4],
+		['before " "', 5],
+		['before "-"', 9]
+	] as const) {
+		await phone.fill('(555) 555-0187');
+		await phone.evaluate((i: HTMLInputElement, p) => i.setSelectionRange(p, p), pos);
+		await phone.focus();
+		await phone.evaluate((i: HTMLInputElement, p) => i.setSelectionRange(p, p), pos);
+		const trail: string[] = [];
+		for (let n = 0; n < 3; n++) {
+			await page.keyboard.press('Delete');
+			trail.push(await phone.evaluate((i: HTMLInputElement) => `${i.value}@${i.selectionStart}`));
+		}
+		console.log('Delete x3', label, JSON.stringify(trail));
+	}
 });
 
 test('probe: unsaved removal is not stored', async ({ page, baseURL }) => {

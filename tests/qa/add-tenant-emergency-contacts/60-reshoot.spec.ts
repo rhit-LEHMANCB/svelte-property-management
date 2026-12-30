@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import * as q from './support';
 
 test.describe.configure({ timeout: 200_000 });
@@ -58,6 +58,7 @@ test('design: users markers with real people masked', async ({ page }) => {
 test('design: toast position, dashboard badge colours', async ({ page }) => {
 	await q.signInAs(page, 'tenant');
 	await q.go(page, '/profile');
+	expect(await q.values(page)).toEqual(q.C1);
 	await q.saveBtn(page).click();
 	await q.toast(page).waitFor();
 	await page.waitForTimeout(1500);
