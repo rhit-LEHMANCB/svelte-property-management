@@ -12,6 +12,7 @@
 	import Field from './Field.svelte';
 	import { errorsAfterSubmit } from '$lib/forms/errorsAfterSubmit';
 	import { formProblem } from '$lib/forms/formProblem';
+	import { saveFailed } from '$lib/forms/saveFailed';
 
 	const toastStore = getToastStore();
 
@@ -32,7 +33,8 @@
 				const id = form.message.slice(2);
 				goto(`/admin/properties/${id}/edit`);
 			}
-		}
+		},
+		onError: saveFailed('The property could not be saved.', (text) => ($message = text))
 	});
 	const shown = gate(errors);
 	const problem = $derived(formProblem($message));

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { MaskedTextChangedListener } from 'ts-input-mask';
 	import { superForm, type SuperValidated } from 'sveltekit-superforms';
 	import { zod4Client as zodClient } from 'sveltekit-superforms/adapters';
 	import { emergencyContactsSchema, type EmergencyContactsInput } from '$lib/schemas';
@@ -8,6 +7,8 @@
 	import { successToast } from '$lib/Hooks/toasts';
 	import { errorsAfterSubmit } from '$lib/forms/errorsAfterSubmit';
 	import { formProblem } from '$lib/forms/formProblem';
+	import { phoneMask } from '$lib/forms/phoneMask';
+	import { saveFailed } from '$lib/forms/saveFailed';
 	import { getToastStore } from '$lib/ui';
 	import Card from '$lib/Components/Shell/Card.svelte';
 	import FormActions from '$lib/Components/Shell/FormActions.svelte';
@@ -34,11 +35,7 @@
 				showSecond = secondContact(updated.data) !== null;
 			}
 		},
-		// No answer from the server, or an unexpected one. By default this only reaches the console.
-		onError: ({ result }) => {
-			console.error('Saving emergency contacts failed', result.error);
-			$message = 'Your emergency contacts could not be saved. Please try again.';
-		}
+		onError: saveFailed('Your emergency contacts could not be saved.', (text) => ($message = text))
 	});
 	const shown = gate(errors);
 	const problem = $derived(formProblem($message));
@@ -68,46 +65,6 @@
 		showSecond = false;
 		await tick();
 		addButton?.focus();
-	}
-
-	/**
-	 * Formats a phone number while it is typed and gives the form what shows. It is the only thing that
-	 * writes the value: with `bind:value` as well, the two move the caret and undo each other.
-	 */
-	function phoneMask(input: HTMLInputElement, name: 'phoneNumber' | 'secondPhoneNumber') {
-		// US area codes never start with 1, so a leading 1 is the country code. Runs before the mask,
-		// which would keep it and cut off the last digit.
-		const dropCountryCode = () => {
-			const digits = input.value.replace(/\D/g, '');
-			if (/^1\d{10}/.test(digits)) input.value = digits.slice(1);
-		};
-		input.addEventListener('input', dropCountryCode, { capture: true });
-		const mask = MaskedTextChangedListener.installOn(
-			'([000]) [000]-[0000]',
-			input,
-			{
-				onTextChanged: () => {
-					if ($form[name] !== input.value) $form[name] = input.value;
-				}
-			},
-			undefined,
-			undefined,
-			undefined,
-			// No autocomplete: it puts a "(" in an empty field as soon as it gets focus.
-			false
-		);
-		// Deleting every digit can leave the "(".
-		const clearUnused = () => {
-			if (!/\d/.test(input.value)) $form[name] = input.value = '';
-		};
-		input.addEventListener('blur', clearUnused);
-		return {
-			destroy: () => {
-				input.removeEventListener('input', dropCountryCode, { capture: true });
-				input.removeEventListener('blur', clearUnused);
-				mask.dispose();
-			}
-		};
 	}
 </script>
 
@@ -140,7 +97,9 @@
 				{...attrs}
 				{name}
 				value={$form[name]}
-				use:phoneMask={name}
+				use:phoneMask={(value) => {
+					if ($form[name] !== value) $form[name] = value;
+				}}
 				autocomplete="off"
 				class="input"
 				class:input-error={invalid}

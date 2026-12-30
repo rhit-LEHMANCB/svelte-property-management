@@ -114,7 +114,7 @@ describe('rent-payments: start a payment (POST /api/stripe/create-checkout-sessi
 		});
 		expect(session.payment_method_types).toEqual(['card']);
 		expect(session.success_url).toBe(`${PUBLIC_FRONTEND_URL}/payment/success`);
-		expect(session.cancel_url).toBe(`${PUBLIC_FRONTEND_URL}/payment`);
+		expect(session.cancel_url).toBe(`${PUBLIC_FRONTEND_URL}/back-to-payment.html`);
 	});
 
 	it('Scenario: the fee is rounded to whole cents', async () => {
@@ -256,7 +256,7 @@ describe('rent-payments: manage payment methods (GET /api/stripe/create-customer
 		expect(result).toMatchObject({ status: 200, json: { url: 'https://portal.test/session' } });
 		expect(services.stripe.billingPortal.sessions.create).toHaveBeenCalledWith({
 			customer: 'cus_t1',
-			return_url: `${PUBLIC_FRONTEND_URL}/payment`
+			return_url: `${PUBLIC_FRONTEND_URL}/back-to-payment.html`
 		});
 	});
 

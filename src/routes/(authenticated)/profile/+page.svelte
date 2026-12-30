@@ -12,23 +12,18 @@
 	import Field from '$lib/Components/Forms/Field.svelte';
 	import { errorsAfterSubmit } from '$lib/forms/errorsAfterSubmit';
 	import { formProblem } from '$lib/forms/formProblem';
+	import { phoneMask } from '$lib/forms/phoneMask';
+	import { saveFailed } from '$lib/forms/saveFailed';
 	import type { PageData } from './$types';
 	import { superForm } from 'sveltekit-superforms';
 	import { zod4Client as zodClient } from 'sveltekit-superforms/adapters';
 	import { invalidateAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
-	import { MaskedTextChangedListener } from 'ts-input-mask';
-	import { onMount } from 'svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
 	const toastStore = getToastStore();
 
 	let { data }: { data: PageData } = $props();
-	let phoneInput = $state<HTMLInputElement>();
-
-	onMount(async () => {
-		if (phoneInput) MaskedTextChangedListener.installOn('([000]) [000]-[0000]', phoneInput);
-	});
 
 	// svelte-ignore state_referenced_locally
 	const { markSubmitted, shown: gate } = errorsAfterSubmit(data.form.posted);
@@ -51,7 +46,8 @@
 				successToast('Successfully updated user info.', toastStore);
 				$form.currentPassword = '';
 			}
-		}
+		},
+		onError: saveFailed('Your contact info could not be saved.', (text) => ($message = text))
 	});
 	const shown = gate(errors);
 	const problem = $derived(formProblem($message));
@@ -131,9 +127,11 @@
 						{#snippet children({ attrs, invalid })}
 							<input
 								{...attrs}
-								bind:this={phoneInput}
 								name="phoneNumber"
-								bind:value={$form.phoneNumber}
+								value={$form.phoneNumber}
+								use:phoneMask={(value) => {
+									if ($form.phoneNumber !== value) $form.phoneNumber = value;
+								}}
 								autocomplete="tel"
 								class="input"
 								class:input-error={invalid}

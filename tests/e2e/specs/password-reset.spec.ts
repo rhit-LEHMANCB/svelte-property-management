@@ -133,7 +133,10 @@ test.describe('authentication: password reset completion', () => {
 		const response = await page.goto('/reset?mode=verifyEmail&oobCode=abc');
 
 		expect(response?.status()).toBe(400);
-		await expect(page.getByText('Invalid action')).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: 'This reset link does not work' })
+		).toBeVisible();
+		await expect(page.getByText('Lehman Family LLC')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Change Password' })).toHaveCount(0);
 	});
 
@@ -142,6 +145,37 @@ test.describe('authentication: password reset completion', () => {
 
 		expect(response?.status()).toBe(400);
 		await expect(page.getByRole('button', { name: 'Change Password' })).toHaveCount(0);
+	});
+
+	test('Scenario: a link that does not work leads to a new one', async ({ page }) => {
+		await page.goto('/reset');
+		await page.getByRole('link', { name: 'Request a new link' }).click();
+		await expect(page).toHaveURL(/\/forgot$/);
+		await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible();
+	});
+
+	test('Scenario: Used link says so and offers a new one', async ({ page }) => {
+		const unique = `${Date.now()}-${test.info().retry}`;
+		const email = `reset-used-${unique}@e2e.test`;
+		const url = await resetLink(email, 'Old-Passw0rd1', `e2e-reset-used-${unique}`);
+		const submit = async (password: string) => {
+			await page.goto(url);
+			await page.waitForLoadState('networkidle');
+			await page.getByTitle('New Password').fill(password);
+			await page.getByTitle('Verify Password').fill(password);
+			await page.getByRole('button', { name: 'Change Password' }).click();
+		};
+		await submit('New-Passw0rd2');
+		await expect(page.getByRole('dialog').getByText('Success!')).toBeVisible();
+
+		await submit('Other-Passw0rd3');
+		const notice = page.getByRole('alert');
+		await expect(notice).toContainText('This reset link has expired or was already used.');
+		await expect(notice.getByRole('link', { name: 'Request a new link' })).toHaveAttribute(
+			'href',
+			'/forgot'
+		);
+		expect(await signInStatus(email, 'New-Passw0rd2')).toBe(200);
 	});
 
 	test('Scenario: Continue after a reset goes to /signin with the notice, no "Leave site?" prompt, whatever continueUrl says', async ({
