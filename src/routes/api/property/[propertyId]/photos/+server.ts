@@ -28,7 +28,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		})
 		.catch((err) => {
 			console.log(err.message);
-			throw error(500, err);
+			throw error(500, 'The photo order could not be saved. Please try again.');
 		});
 };
 
@@ -60,6 +60,6 @@ export const DELETE: RequestHandler = async ({ params, locals, request }) => {
 		})
 		.catch((err) => {
 			console.log(err.message);
-			throw error(500, err);
+			throw error(500, 'The photo could not be deleted. Please try again.');
 		});
 };

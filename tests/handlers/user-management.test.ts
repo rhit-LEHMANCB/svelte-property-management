@@ -25,7 +25,8 @@ describe('user-management: create user (POST /api/user/add)', () => {
 			lastName: 'User',
 			phoneNumber: '',
 			permissions: 'user',
-			stripeID: 'cus_new'
+			stripeID: 'cus_new',
+			isFirstLogin: true
 		});
 		expect(services.sendPasswordResetEmail).toHaveBeenCalledWith('new@example.com', true);
 	});
@@ -40,6 +41,36 @@ describe('user-management: create user (POST /api/user/add)', () => {
 		expect(services.stripe.customers.create).not.toHaveBeenCalled();
 		expect(services.sendPasswordResetEmail).not.toHaveBeenCalled();
 		expect(db.peek('users/new-user-uid')).toBeUndefined();
+	});
+
+	it('Scenario: Duplicate email responds 409 and says so', async () => {
+		seedAdmin('admin-1');
+		services.auth.createUser.mockRejectedValue(
+			Object.assign(new Error('raw provider text'), { code: 'auth/email-already-exists' })
+		);
+
+		const result = await call(addUser, { userID: 'admin-1', body: { email: 'dup@example.com' } });
+
+		expect(result).toMatchObject({
+			status: 409,
+			error: 'An account with this email already exists.'
+		});
+		expect(services.stripe.customers.create).not.toHaveBeenCalled();
+	});
+
+	it('Scenario: Provider details stay in the logs: create and delete user', async () => {
+		seedAdmin('admin-1');
+		seedTenant('t1');
+		services.auth.createUser.mockRejectedValue(new Error('raw provider text'));
+		services.auth.deleteUser.mockRejectedValue(new Error('raw provider text'));
+
+		expect(
+			await call(addUser, { userID: 'admin-1', body: { email: 'new@example.com' } })
+		).toMatchObject({ status: 500, error: 'The user could not be created. Please try again.' });
+		expect(await call(deleteUser, { userID: 'admin-1', params: { userId: 't1' } })).toMatchObject({
+			status: 500,
+			error: 'The user could not be deleted. Please try again.'
+		});
 	});
 
 	it('Scenario: the Stripe call fails removes the Auth user and responds 500', async () => {

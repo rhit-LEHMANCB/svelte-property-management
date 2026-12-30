@@ -30,6 +30,28 @@ describe('user-profile: edit contact information (profile contact action)', () =
 		expect(services.auth.updateUser).toHaveBeenCalledWith('t1', { email: 'tess@example.com' });
 	});
 
+	it('Scenario: First save ends the first login, and a refused one does not', async () => {
+		seedTenant('t1', { isFirstLogin: true, email: profileForm.email });
+
+		await call(actions.contact, { userID: 't1', form: { ...profileForm, firstName: '' } });
+		expect(db.peek('users/t1')?.isFirstLogin).toBe(true);
+
+		await call(actions.contact, { userID: 't1', form: profileForm });
+		expect(db.peek('users/t1')).toMatchObject({ ...profileForm, isFirstLogin: false });
+	});
+
+	it('Scenario: First login asks for the name instead of showing the placeholder', async () => {
+		seedTenant('t1', { isFirstLogin: true, firstName: 'New', lastName: 'User' });
+		expect((await call(load, { userID: 't1' })).data.form.data).toMatchObject({
+			firstName: '',
+			lastName: '',
+			email: 't1@example.com'
+		});
+
+		seedTenant('t2', { firstName: 'Tom', lastName: 'Tenant' });
+		expect((await call(load, { userID: 't2' })).data.form.data.firstName).toBe('Tom');
+	});
+
 	it('Scenario: a user without a Stripe customer skips the Stripe update but still updates Auth', async () => {
 		seedTenant('t1', { stripeID: undefined });
 

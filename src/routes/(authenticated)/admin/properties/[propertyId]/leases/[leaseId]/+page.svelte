@@ -7,6 +7,7 @@
 	import PageBody from '$lib/Components/Shell/PageBody.svelte';
 	import Card from '$lib/Components/Shell/Card.svelte';
 	import Notice from '$lib/Components/Shell/Notice.svelte';
+	import { serverProblem } from '$lib/forms/serverProblem';
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
 	import { getModalStore, getToastStore } from '$lib/ui';
 
@@ -34,7 +35,7 @@
 			await goto(backHref);
 		} else {
 			const body = await response.json().catch(() => undefined);
-			errorToast(body?.message ?? 'Error deleting the lease.', toastStore);
+			errorToast(serverProblem(body, 'Error deleting the lease.'), toastStore);
 		}
 	}
 </script>

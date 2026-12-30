@@ -35,6 +35,10 @@ The system SHALL let a user update first name, last name, email and phone number
 - **WHEN** the email is unchanged
 - **THEN** no password is required
 
+#### Scenario: Country code
+- **WHEN** a phone number with the country code 1 is typed or pasted, such as `+1 555 555 0187`
+- **THEN** the field shows `(555) 555-0187`
+
 ### Requirement: Profile photo
 The system SHALL store one profile photo per user at `users/{uid}/profile/{timestamp}.{ext}` and record its URL as `photoUrl`.
 

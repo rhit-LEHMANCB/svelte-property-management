@@ -96,7 +96,7 @@ test.describe('ui-accessibility: menus are operable by keyboard', () => {
 		await page.keyboard.press('Enter');
 
 		const dialog = page.getByRole('dialog');
-		await expect(dialog).toContainText(`Are you sure you wish to delete ${rowName}?`);
+		await expect(dialog).toContainText(`Are you sure you wish to delete ${rowName}`);
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 	});
 

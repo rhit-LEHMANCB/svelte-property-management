@@ -3,6 +3,7 @@
 	import { getModalStore, getToastStore, type ModalSettings } from '$lib/ui';
 	import { IconUserMinus, IconUserPlus, IconUserShare, IconUsers } from '@tabler/icons-svelte';
 	import { emailSchema } from '$lib/schemas';
+	import { serverProblem } from '$lib/forms/serverProblem';
 	import { errorToast, successToast } from '$lib/Hooks/toasts';
 	import { refresh } from '$lib/Hooks/refresh';
 	import type { DocumentWithId } from '../../../../app';
@@ -13,6 +14,7 @@
 	import Card from '$lib/Components/Shell/Card.svelte';
 	import UsersListView from '$lib/Components/Users/UsersListView.svelte';
 	import { viewUserInfoModal } from '$lib/Hooks/modals';
+	import { adminLabels } from '$lib/tenantName';
 
 	let { data }: { data: PageData } = $props();
 
@@ -35,7 +37,8 @@
 			refresh();
 			successToast('User Successfully Created.', toastStore);
 		} else {
-			errorToast('Error creating user.', toastStore);
+			const body = await fetchResponse.json().catch(() => undefined);
+			errorToast(serverProblem(body, 'Error creating user.'), toastStore);
 		}
 	}
 
@@ -49,11 +52,20 @@
 		response: handleResponse
 	};
 
+	const labels = $derived.by(() => {
+		const people = data.users.map(({ data: user }) => ({
+			name: `${user.firstName} ${user.lastName}`,
+			email: user.email as string
+		}));
+		const shown = adminLabels(people);
+		return new Map(data.users.map(({ id }, i) => [id, shown[i]]));
+	});
+
 	function confirmModal(user: DocumentWithId) {
 		modalStore.trigger({
 			type: 'confirm',
 			title: 'Please Confirm',
-			body: `Are you sure you wish to delete ${user.data.firstName} ${user.data.lastName}?`,
+			body: `Are you sure you wish to delete ${user.data.firstName} ${user.data.lastName} (${user.data.email})?`,
 			response: (confirmed: boolean) => {
 				if (confirmed) removeUser(user.id);
 			}
@@ -87,7 +99,7 @@
 		<UsersListView users={data.users}>
 			{#snippet actions(user)}
 				<RowMenu
-					label="Actions for {user.data.firstName} {user.data.lastName}"
+					label="Actions for {labels.get(user.id)}"
 					actions={[
 						{
 							label: 'View More',

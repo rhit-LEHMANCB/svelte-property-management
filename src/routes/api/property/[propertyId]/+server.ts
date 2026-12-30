@@ -76,6 +76,6 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
 	} catch (err) {
 		if (isHttpError(err)) throw err;
 		console.log(err instanceof Error ? err.message : err);
-		throw error(500, err instanceof Error ? err.message : 'Failed to delete the property');
+		throw error(500, 'The property could not be deleted. Please try again.');
 	}
 };

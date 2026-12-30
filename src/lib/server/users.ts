@@ -1,6 +1,7 @@
 import { adminAuth, adminDB } from './admin';
 import { sendPasswordResetEmail } from './email';
 import { stripe } from './stripe';
+import { PLACEHOLDER_NAME } from '$lib/tenantName';
 
 export type CreatedAccount = {
 	uid: string;
@@ -42,11 +43,12 @@ export async function createTenantAccount(
 		const userDoc = adminDB.collection('users').doc(userRecord.uid);
 		await userDoc.set({
 			email: email,
-			firstName: 'New',
-			lastName: 'User',
+			...PLACEHOLDER_NAME,
 			phoneNumber: '',
 			permissions: 'user',
-			stripeID: stripeCustomer.id
+			stripeID: stripeCustomer.id,
+			// Until they save their profile, every page leads there.
+			isFirstLogin: true
 		});
 		undo.push(() => userDoc.delete());
 

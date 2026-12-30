@@ -28,7 +28,7 @@
 		const confirmModal: ModalSettings = {
 			type: 'confirm',
 			title: 'Please Confirm',
-			body: `Are you sure you wish to delete ${user.data.firstName} ${user.data.lastName}?`,
+			body: `Are you sure you wish to delete ${fullName} (${user.data.email})?`,
 			response: (confirmed: boolean) => {
 				if (confirmed) removeUser(user.id);
 			}
