@@ -323,12 +323,37 @@ describe('Gross, net and unknown fees', () => {
 			expect(r.total).toMatchObject({ knownFees: 1, unknownFees: 0, unavailableFees: 0 });
 		});
 
-		it('does not take the fee of another bank payment', () => {
+		it('is not matched to an invoice by a time that is not its own', () => {
 			const r = report([
 				old({ stripeFeeCents: 500 }, [{ invoiceId: 'in_1', startedAt: createdAt, createdAt }])
 			]);
 			expect(r.total).toMatchObject({ knownFees: 1, unknownFees: 1, unavailableFees: 1 });
 		});
+	});
+
+	it('gives each older bank payment the fee of its own invoice', () => {
+		// Each settled in the month after it was paid, so only its own record leads to its month.
+		const paid = { in_1: '2026-08-31T15:00:00.500Z', in_2: '2026-10-31T15:00:00.500Z' };
+		const r = report([
+			entry({
+				rent: [
+					{ month: '2026-08', amount: 500, date: new Date(paid.in_1) },
+					{ month: '2026-10', amount: 600, date: new Date(paid.in_2) }
+				],
+				invoices: {
+					in_1: { recordedAt: at('2026-09-03'), stripeFeeCents: 400 },
+					in_2: { recordedAt: at('2026-11-03'), stripeFeeCents: 480 }
+				},
+				bankPayments: [
+					{ invoiceId: 'in_2', startedAt: paid.in_2, createdAt: paid.in_2 },
+					{ invoiceId: 'in_1', startedAt: paid.in_1, createdAt: paid.in_1 }
+				]
+			})
+		]);
+		expect(
+			['2026-08', '2026-09', '2026-10', '2026-11'].map((m) => month(r, m).stripeFeesCents)
+		).toEqual([400, 0, 480, 0]);
+		expect(r.total).toMatchObject({ knownFees: 2, unknownFees: 0 });
 	});
 
 	it('puts a fee in the month of its payment, not of its invoice', () => {

@@ -7,7 +7,7 @@ See proposal.md for motivation and specs/ for behavior. What shapes the approach
 - Everything owed comes from `computeLedger` (`src/lib/server/billing.ts`), fed by `loadLedgerRecords`. `adminAttention` already reads every lease this way and tolerates one that fails.
 - Money lives in transactions on `payment_history/{year}`, `late_fees/{month}` and `deposit/ledger`, each with `date`, `amount`, and (on the first part of an online payment) the tenant's `fee`. Voiding a manual payment removes its transactions. Pending payments are not there until they settle.
 - The webhook writes `leases/{id}/recorded_invoices/{invoiceId}` with only `recordedAt` (the invoice's creation time), for every online payment since that guard was added.
-- Older rent transactions have no `invoiceId`; their `date` equals the invoice's creation time.
+- Older rent transactions have no `invoiceId`; their `date` equals the invoice's creation time, except bank payments, which are dated when the tenant paid.
 - Stripe requests pin API version 2023-10-16, where an invoice has `charge`.
 
 ## Goals / Non-Goals

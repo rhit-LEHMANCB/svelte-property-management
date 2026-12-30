@@ -8,7 +8,7 @@ import type {
 } from '$lib/financeTypes';
 import { adminDB } from './admin';
 import { loadLedgerRecords, type LedgerRecords } from './balance';
-import { bankPaymentsRef, type BankPayment } from './bankPayments';
+import { loadBankPayments, type BankPayment } from './bankPayments';
 import {
 	computeLedger,
 	dayOf,
@@ -392,7 +392,7 @@ export async function loadFinanceReport(
 			const [records, invoices, bankPayments] = await Promise.all([
 				loadLedgerRecords(doc.ref),
 				doc.ref.collection('recorded_invoices').get(),
-				bankPaymentsRef(doc.ref).get()
+				loadBankPayments(doc.ref)
 			]);
 			return {
 				id: doc.id,
@@ -401,7 +401,7 @@ export async function loadFinanceReport(
 				invoices: Object.fromEntries(
 					invoices.docs.map((invoice) => [invoice.id, invoice.data() as RecordedInvoice])
 				),
-				bankPayments: bankPayments.docs.map((payment) => payment.data() as BankPayment)
+				bankPayments
 			};
 		})
 	);
