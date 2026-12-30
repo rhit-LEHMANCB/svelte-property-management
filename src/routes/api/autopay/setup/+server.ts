@@ -45,7 +45,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			metadata,
 			setup_intent_data: { metadata },
 			success_url: `${PUBLIC_FRONTEND_URL}/payment?autopay_session={CHECKOUT_SESSION_ID}`,
-			cancel_url: `${PUBLIC_FRONTEND_URL}/payment`
+			cancel_url: `${PUBLIC_FRONTEND_URL}/back-to-payment.html`
 		}) as Stripe.Checkout.SessionCreateParams;
 	let session: Stripe.Checkout.Session;
 	try {

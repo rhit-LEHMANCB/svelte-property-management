@@ -114,6 +114,18 @@ describe('property-management: edit property (edit page action)', () => {
 
 		expect(result).toMatchObject({ status: 404, error: 'Property not found' });
 	});
+
+	it('Scenario: a tenant gets the same answer whether or not the property exists', async () => {
+		seedTenant('tenant-1');
+		seedProperty('prop-1');
+
+		const load = (propertyId: string) =>
+			call(editLoad, { userID: 'tenant-1', params: { propertyId } });
+
+		expect(await load('prop-1')).toMatchObject({ status: 401 });
+		expect((await load('nope')).error).toBe((await load('prop-1')).error);
+		expect((await load('nope')).status).toBe(401);
+	});
 });
 
 describe('property-management: admin-only edit actions', () => {
