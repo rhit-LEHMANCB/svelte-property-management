@@ -137,6 +137,7 @@ const contactFields = {
 	email: z
 		.string()
 		.trim()
+		.max(320, 'Email is too long')
 		.refine((v) => v === '' || emailSchema.safeParse(v).success, 'Please enter a valid email')
 };
 const contactSchema = z.object(contactFields);

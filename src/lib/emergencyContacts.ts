@@ -46,7 +46,7 @@ export function contactsToForm(value: unknown): EmergencyContactsInput {
 }
 
 /** Nothing but spaces and the punctuation the phone mask puts in a field that is only focused. */
-const isBlank = (value: string) => /^[\s()-]*$/.test(value);
+const isBlankPhone = (value: string) => /^[\s()-]*$/.test(value);
 
 /** The second contact's values, or null when all of them are blank. */
 export function secondContact(form: EmergencyContactsInput): EmergencyContact | null {
@@ -56,7 +56,9 @@ export function secondContact(form: EmergencyContactsInput): EmergencyContact | 
 		phoneNumber: form.secondPhoneNumber,
 		email: form.secondEmail
 	};
-	return Object.values(second).some((value) => !isBlank(value)) ? second : null;
+	const { phoneNumber, ...others } = second;
+	const blank = isBlankPhone(phoneNumber) && Object.values(others).every((v) => v.trim() === '');
+	return blank ? null : second;
 }
 
 /** What to store for a valid form: the first contact, then the second unless it is blank. */

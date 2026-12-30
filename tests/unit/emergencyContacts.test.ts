@@ -97,6 +97,19 @@ describe('emergency-contacts: validation', () => {
 		expect(Object.keys(errorsOf(formOf(maria, second))).sort()).toEqual(fields);
 	});
 
+	it('does not ignore punctuation typed in a second contact field other than the phone', () => {
+		expect(Object.keys(errorsOf(formOf(maria, { ...blank, relationship: '-' }))).sort()).toEqual([
+			'secondName',
+			'secondPhoneNumber'
+		]);
+	});
+
+	it('refuses an email over 320 characters', () => {
+		const email = `a@${'b'.repeat(60)}.${`${'c'.repeat(60)}.`.repeat(5)}com`;
+		expect(email.length).toBeGreaterThan(320);
+		expect(errorsOf(formOf({ ...maria, email }))).toEqual({ email: 'Email is too long' });
+	});
+
 	it('shows errors of both contacts at once', () => {
 		expect(
 			Object.keys(errorsOf(formOf({ ...maria, phoneNumber: '' }, { ...dev, name: '' }))).sort()

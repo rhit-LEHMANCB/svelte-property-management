@@ -1,8 +1,8 @@
 # Lifecycle: add-tenant-emergency-contacts
 
 - Branch: `feat/tenant-emergency-info`
-- Stage: 3 Implement
-- Review round: 0 of 5
+- Stage: 5 Ship to develop
+- Review round: 1 of 5
 - QA cycle: 0 of 3
 - Started: 2026-12-29
 
@@ -79,7 +79,7 @@ Revised at the user's request before approval: the contacts no longer sit in pan
 Local setup: this worktree's ignored `.env` is a copy of the main checkout's (dev project) with a throwaway `JOBS_SECRET` added. On Windows, run QA with `npx playwright test --project=qa`.
 
 ## Review rounds
-(none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
+- Round 1 (2026-12-29): 0 blockers, 0 majors, 1 minor, 1 nit. Both fixed: only the phone field ignores mask punctuation when deciding whether the second contact is blank; emails are limited to 320 characters. No further round needed.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)
