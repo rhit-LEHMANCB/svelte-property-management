@@ -41,9 +41,11 @@ export async function mask(page: Page) {
 		for (const tr of document.querySelectorAll(
 			'section[aria-label="Outstanding"] tbody tr, section[aria-label="Properties"] tbody tr'
 		)) {
-			if (tr.textContent!.includes('qa-') || tr.textContent!.includes('Deleted property')) continue;
+			if (tr.textContent!.includes('qa-')) continue;
 			const first = tr.querySelector('td');
-			first?.querySelectorAll('strong').forEach((e) => (e.textContent = '[property]'));
+			first?.querySelectorAll('strong').forEach((e) => {
+				if (e.textContent?.trim() !== 'Deleted property') e.textContent = '[property]';
+			});
 			first?.querySelectorAll('span').forEach((e) => (e.textContent = '[tenant]'));
 			tr.querySelectorAll('a .sr-only').forEach((e) => (e.textContent = ''));
 		}

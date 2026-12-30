@@ -164,7 +164,9 @@ describe('finances page', () => {
 
 	it('Scenario: Before the first snapshot: says when history starts, and shows no change', () => {
 		const doc = show({ snapshots: {} });
-		expect(text(card(doc, 'MRR by month'))).toContain('History starts with the first month saved');
+		expect(text(card(doc, 'MRR by month'))).toContain(
+			"History starts with the first month saved, after the next daily run; until then only today's MRR is shown."
+		);
 		expect(text(card(doc, 'MRR'))).not.toContain('since');
 	});
 
