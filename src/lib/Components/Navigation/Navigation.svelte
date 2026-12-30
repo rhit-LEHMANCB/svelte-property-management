@@ -4,6 +4,7 @@
 	import {
 		IconBuildingEstate,
 		IconCash,
+		IconChartBar,
 		IconClipboardList,
 		IconDashboard,
 		IconHome,
@@ -49,6 +50,12 @@
 			href: '/admin/users',
 			icon: IconUsers,
 			current: (p) => p.startsWith('/admin/users')
+		},
+		{
+			label: 'Finances',
+			href: '/admin/finances',
+			icon: IconChartBar,
+			current: (p) => p.startsWith('/admin/finances')
 		}
 	];
 
