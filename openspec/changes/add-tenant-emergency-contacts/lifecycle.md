@@ -1,7 +1,7 @@
 # Lifecycle: add-tenant-emergency-contacts
 
 - Branch: `feat/tenant-emergency-info`
-- Stage: 2 Propose, waiting at Gate A
+- Stage: 3 Implement
 - Review round: 0 of 5
 - QA cycle: 0 of 3
 - Started: 2026-12-29
@@ -47,13 +47,17 @@
 **Assumptions.** Name and relationship are free text, up to 100 characters. Phone uses the profile form's check. The dashboard card shows for every tenant, with or without a lease, as the insurance card does. "Current lease" is the users page's existing rule.
 
 ## Gate A
-Approved: no
-Accepted preflight gaps: none
+Approved: yes, by the user in chat, 2026-12-29 22:08 EST
+Accepted preflight gaps: plain `npm run lint` fails on Windows line endings, and `npm run check:server` cannot run on Windows. Both run in the PR check. QA sign-in was not tried.
 
 ## Design pass
 2026-12-29. Design: https://claude.ai/artifact/TJbThxiwHmUSQLqdRU4D14 (private). 8 screens at desktop and phone width, images in `design/`. Decisions are in `design-notes.md`.
 
 Revised at the user's request before approval: the contacts no longer sit in panels inside the card.
+
+## Implementation notes
+- Deliberate difference from the mockup: the dashboard's "Missing" badge uses the same style as the "Missing" badge on the Renters insurance card beside it, which the app draws paler than the mockup's pink.
+- Added while building: saving one form on `/profile` keeps unsaved text in the other, and a second contact whose phone field was only focused (the mask leaves a "(") counts as blank.
 
 ## Preflight
 2026-12-29, on the code before this change. GitHub backend: `gh`.
