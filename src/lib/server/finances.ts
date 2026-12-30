@@ -8,6 +8,7 @@ import type {
 } from '$lib/financeTypes';
 import { adminDB } from './admin';
 import { loadLedgerRecords, type LedgerRecords } from './balance';
+import { bankPaymentsRef, type BankPayment } from './bankPayments';
 import {
 	computeLedger,
 	dayOf,
@@ -95,6 +96,8 @@ export type FinanceLease = {
 	records: LedgerRecords;
 	/** Its recorded online payments, by invoice id. */
 	invoices: Record<string, RecordedInvoice>;
+	/** Its one-time bank payments, which know both their invoice and when the tenant paid. */
+	bankPayments: Pick<BankPayment, 'invoiceId' | 'startedAt' | 'createdAt'>[];
 };
 
 const nothing = (): Collected => ({
@@ -123,7 +126,10 @@ const withTotals = (sum: Collected): Collected => {
 type LeaseIncome = { months: Map<string, Collected>; undatedCents: number };
 
 /** What a lease brought in, by the month the money was received. */
-function incomeOf({ lease, records, invoices }: FinanceLease, ledger: Ledger): LeaseIncome {
+function incomeOf(
+	{ lease, records, invoices, bankPayments }: FinanceLease,
+	ledger: Ledger
+): LeaseIncome {
 	const months = new Map<string, Collected>();
 	let undatedCents = 0;
 	const inMonth = (month: string) => {
@@ -180,9 +186,13 @@ function incomeOf({ lease, records, invoices }: FinanceLease, ledger: Ledger): L
 	// Stripe's fees, in the month of the payment they were charged for.
 	const feeTimes = new Set<number>();
 	for (const [id, invoice] of Object.entries(invoices)) {
-		const time = timeOf(invoice.recordedAt);
-		if (time !== undefined) feeTimes.add(time);
-		const paid = byInvoice.get(id) ?? (time === undefined ? undefined : byTime.get(time));
+		// A bank payment is dated when the tenant paid, which is not when its invoice was made.
+		const bank = bankPayments.find((payment) => payment.invoiceId === id);
+		const times = [bank?.startedAt, bank?.createdAt, invoice.recordedAt]
+			.map((date) => timeOf(date ?? undefined))
+			.filter((time) => time !== undefined);
+		for (const time of times) feeTimes.add(time);
+		const paid = byInvoice.get(id) ?? times.map((time) => byTime.get(time)).find((found) => found);
 		const day = dayOf(paid?.date) ?? dayOf(invoice.recordedAt);
 		if (day === undefined) continue;
 		const month = inMonth(monthOf(day));
@@ -379,9 +389,10 @@ export async function loadFinanceReport(
 	]);
 	const settled = await Promise.allSettled(
 		leaseDocs.docs.map(async (doc): Promise<FinanceLease> => {
-			const [records, invoices] = await Promise.all([
+			const [records, invoices, bankPayments] = await Promise.all([
 				loadLedgerRecords(doc.ref),
-				doc.ref.collection('recorded_invoices').get()
+				doc.ref.collection('recorded_invoices').get(),
+				bankPaymentsRef(doc.ref).get()
 			]);
 			return {
 				id: doc.id,
@@ -389,7 +400,8 @@ export async function loadFinanceReport(
 				records,
 				invoices: Object.fromEntries(
 					invoices.docs.map((invoice) => [invoice.id, invoice.data() as RecordedInvoice])
-				)
+				),
+				bankPayments: bankPayments.docs.map((payment) => payment.data() as BankPayment)
 			};
 		})
 	);

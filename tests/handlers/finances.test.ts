@@ -131,6 +131,30 @@ describe('stripe-fees: looking up a fee', () => {
 	});
 });
 
+describe('finance-report: a bank payment from before invoice ids were kept', () => {
+	it('has its fee once the daily job has looked it up', async () => {
+		const startedAt = '2026-12-02T06:07:39.737Z';
+		db.seed('leases/lease-1/payment_history/2026', {
+			December: { transactions: [{ amount: 1000, date: new Date(startedAt), fee: 5 }] }
+		});
+		db.seed(`${RECORDED}/in_1`, { recordedAt: new Date('2026-12-02T06:07:38Z') });
+		db.seed('leases/lease-1/bank_payments/b1', {
+			invoiceId: 'in_1',
+			state: 'succeeded',
+			createdAt: '2026-12-02T06:07:21.148Z',
+			startedAt
+		});
+		expect((await reportOf()).total).toMatchObject({ unknownFees: 1, unavailableFees: 0 });
+		retrieve.mockResolvedValue({ charge: { balance_transaction: { fee: 500 } } });
+		expect((await job()).status).toBe(200);
+		expect((await reportOf()).total).toMatchObject({
+			stripeFeesCents: 500,
+			unknownFees: 0,
+			unavailableFees: 0
+		});
+	});
+});
+
 describe('stripe-fees: when a payment is recorded', () => {
 	it('Scenario: Card payment', async () => {
 		retrieve.mockResolvedValue({ charge: { balance_transaction: { fee: 3017 } } });
