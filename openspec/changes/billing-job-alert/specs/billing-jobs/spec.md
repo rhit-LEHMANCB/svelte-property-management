@@ -4,11 +4,11 @@
 Each environment SHALL have an alert, independent of the job and the site, that emails a configured address when no run started by Cloud Scheduler has succeeded for a day. It SHALL not raise an alarm while the day's run and its retries are still due.
 
 #### Scenario: Job does not run
-- **WHEN** the scheduler job is paused or missing at the scheduled time
+- **WHEN** the scheduler job is paused or missing at the scheduled time, and no run was forced after the previous scheduled one
 - **THEN** an email is sent within about two hours of that time
 
 #### Scenario: Every attempt fails
-- **WHEN** the run and all its retries fail or stop before the end
+- **WHEN** the run and all its retries fail or stop before the end, and no run was forced after the previous scheduled one
 - **THEN** an email is sent within about two hours of the scheduled time
 
 #### Scenario: A retry succeeds
