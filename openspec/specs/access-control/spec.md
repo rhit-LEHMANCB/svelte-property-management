@@ -45,7 +45,7 @@ The system SHALL give each non-admin user in the authenticated area at most one 
 - **THEN** the layout uses the one with the latest start date and logs the conflict
 
 ### Requirement: Role-specific navigation
-The system SHALL show admins Home, Maintenance, Properties, Users and Profile, and tenants Dashboard, Maintenance, Payment, Profile, Insurance and About Us.
+The system SHALL show admins Home, Maintenance, Properties, Users, Finances and Profile, and tenants Dashboard, Maintenance, Payment, Profile, Insurance and About Us.
 
 #### Scenario: Navigation per role
 - **WHEN** the nav renders
