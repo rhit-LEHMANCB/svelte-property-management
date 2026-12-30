@@ -1,7 +1,7 @@
 # Lifecycle: admin-finances
 
 - Branch: `feat/admin-finances`
-- Stage: 7 Production PR
+- Stage: **complete (archived automatically on 2026-12-30 after the production release `2633f74`)**
 - Review round: 4 of 5 (exit: no blockers or majors)
 - QA cycle: 2 of 3, passed
 - QA fixes: #223, merged 2026-12-30 as `0ccfa2b`, all checks green
@@ -153,3 +153,6 @@ Left on dev, because the app does not delete properties with payments: `qa-fin-1
 
 ## Halted
 (only if the run halted: stage, reason, evidence, next step for a human)
+
+## Archive
+Archived automatically on 2026-12-30 after the production release `2633f74` ([workflow run](https://github.com/rhit-LEHMANCB/svelte-property-management/actions/runs/52777053879)). That marks this lifecycle complete.
