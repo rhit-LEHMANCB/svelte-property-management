@@ -7,7 +7,7 @@ Finds and keeps what Stripe actually charged for each online payment, so reports
 ## ADDED Requirements
 
 ### Requirement: Stripe fee stored per payment
-The system SHALL store, for each recorded online payment, the fee Stripe actually charged for it, in cents, as Stripe reports it. This applies to card, bank and autopay payments.
+The system SHALL store, for each recorded online payment, the fee Stripe actually charged for it, in cents, as Stripe reports it. This applies to card, bank and autopay payments. Charges Stripe bills separately from a payment, such as invoicing fees, are not part of it, and the finances page SHALL say so.
 
 #### Scenario: Card payment
 - **WHEN** a card payment is recorded and Stripe reports a fee of $30.17

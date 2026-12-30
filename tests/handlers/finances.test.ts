@@ -35,15 +35,15 @@ afterEach(() => {
 const retrieve = services.stripe.invoices.retrieve;
 const missing = () => Object.assign(new Error('No such invoice'), { code: 'resource_missing' });
 
-const pay = (id = 'in_1', cents = 100000) =>
+const pay = (id = 'in_1', cents = 100000, metadata: Record<string, string> = {}) =>
 	call(webhook, {
 		rawBody: JSON.stringify({
 			type: 'invoice.payment_succeeded',
-			created: NOW.getTime() / 1000,
+			created: Math.floor(Date.now() / 1000),
 			data: {
 				object: {
 					id,
-					created: NOW.getTime() / 1000,
+					created: Math.floor(Date.now() / 1000),
 					customer: 'cus_t1',
 					metadata: {
 						leaseID: 'lease-1',
@@ -53,7 +53,8 @@ const pay = (id = 'in_1', cents = 100000) =>
 						rentCents: String(cents),
 						depositCents: '0',
 						lateFeeCents: '0',
-						feeCents: '3000'
+						feeCents: '3000',
+						...metadata
 					},
 					lines: { data: [] }
 				}
@@ -83,9 +84,31 @@ function breakLease() {
 	}) as typeof db.collection);
 }
 
+/** A lease that the daily job charges a late fee and emails about. */
+const seedLateLease = () =>
+	seedLease('late', {
+		tenantIds: ['t1'],
+		rent: 1000,
+		startDate: '2026-12-01',
+		lateFee: 75,
+		graceDays: 5,
+		lateFeesFrom: '2026-12-01'
+	});
+function expectRestOfRun() {
+	expect(db.peek('leases/late/late_fees/2026-12')).toMatchObject({ amount: 75 });
+	expect(services.sendEmail).toHaveBeenCalledWith(
+		expect.objectContaining({ to: 't1@example.com' })
+	);
+}
+
 describe('stripe-fees: looking up a fee', () => {
 	it.each([
 		['a card fee', { charge: { balance_transaction: { fee: 3017 } } }, 3017],
+		[
+			'paid outside Stripe after a failed charge',
+			{ status: 'paid', paid_out_of_band: true, charge: { balance_transaction: null } },
+			0
+		],
 		['paid without a charge', { status: 'paid', charge: null }, 0],
 		[
 			'no balance transaction yet',
@@ -96,6 +119,8 @@ describe('stripe-fees: looking up a fee', () => {
 	])('%s', async (_name, invoice, fee) => {
 		retrieve.mockResolvedValue(invoice);
 		expect(await lookUpStripeFee('in_1')).toBe(fee);
+		// The webhook waits for this, so it must give up quickly.
+		expect(retrieve.mock.calls[0][2]).toEqual({ timeout: 5000, maxNetworkRetries: 0 });
 	});
 
 	it('an invoice Stripe does not have is unavailable; any other failure is thrown', async () => {
@@ -193,6 +218,7 @@ describe('stripe-fees: filled in by the daily job', () => {
 
 	it('Scenario: Stripe refuses the lookups: one warning, no error, and it stops asking', async () => {
 		seedPast(12);
+		seedLateLease();
 		retrieve.mockRejectedValue(new Error('This key may not read charges'));
 		const result = await job();
 		expect(result.status).toBe(200);
@@ -201,9 +227,24 @@ describe('stripe-fees: filled in by the daily job', () => {
 		).runs;
 		expect(run.errors).toEqual([]);
 		expect(run.warnings).toEqual([
-			'could not read what Stripe charged for 12 payments: This key may not read charges'
+			'could not read what Stripe charged for 12 payments (check that the Stripe key can read invoices, charges and balance transactions)'
 		]);
 		expect(retrieve).toHaveBeenCalledTimes(5);
+		expectRestOfRun();
+	});
+
+	it('payments that never get a fee do not keep the others waiting', async () => {
+		seedPast(8);
+		const stuck = ['in_0', 'in_1', 'in_2', 'in_3', 'in_4'];
+		retrieve.mockImplementation(async (id: string) => {
+			if (stuck.includes(id)) throw new Error('timeout');
+			return { status: 'paid', charge: { balance_transaction: { fee: 59 } } };
+		});
+		await job();
+		expect(known(8)).toBe(0);
+		vi.setSystemTime(new Date('2026-12-11T16:00:00Z'));
+		await job();
+		expect(known(8)).toBe(3);
 	});
 });
 
@@ -248,8 +289,13 @@ describe('billing-jobs: Monthly MRR snapshot', () => {
 			}
 			return real(name);
 		}) as unknown as typeof db.collection);
-		expect((await job()).json.errors ?? 1).toBe(1);
+		if (broken === 'finance_snapshots') seedLateLease();
+		expect((await job()).status).toBe(500);
+		vi.mocked(db.collection).mockRestore();
 		expect(snapshot('2026-12')).toMatchObject({ mrrCents: 7 });
+		const [run] = (db.peek('_jobs/daily/runs/2026-12-10') as { runs: { errors: string[] }[] }).runs;
+		expect(run.errors).toHaveLength(1);
+		if (broken === 'finance_snapshots') expectRestOfRun();
 	});
 });
 
@@ -325,6 +371,31 @@ describe('finance-report: page and CSV agree', () => {
 		const result = await download();
 		expect(result.status).toBe(503);
 		expect(result.error).toContain('1 lease could not be read');
+	});
+
+	it('Scenario: Bank payment settling next month', async () => {
+		vi.setSystemTime(new Date('2027-01-30T16:00:00Z'));
+		db.seed('leases/lease-1/bank_payments/bank00000001', {
+			uid: 't1',
+			amountCents: 100000,
+			feeCents: 500,
+			state: 'pending',
+			createdAt: '2027-01-30T16:00:00.000Z',
+			startedAt: '2027-01-30T16:00:00.000Z',
+			startedDay: '2027-01-30'
+		});
+		expect((await reportOf()).total.grossCents).toBe(0);
+		const settled = new Date('2027-02-03T16:00:00Z');
+		vi.setSystemTime(settled);
+		await pay('in_bank', 100000, {
+			paymentMethod: 'bank',
+			bankPaymentId: 'bank00000001',
+			feeCents: '500'
+		});
+		const { months } = await reportOf();
+		const collected = (key: string) => months.find((m) => m.month === key)!;
+		expect(collected('2027-01')).toMatchObject({ rentCents: 100000, stripeFeesCents: 59 });
+		expect(collected('2027-02')).toMatchObject({ grossCents: 0, stripeFeesCents: 0 });
 	});
 
 	it('Scenario: Voided check', async () => {

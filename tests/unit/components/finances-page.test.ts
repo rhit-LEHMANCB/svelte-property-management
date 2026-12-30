@@ -83,6 +83,9 @@ describe('finances page', () => {
 			'Rent',
 			'Other income'
 		]);
+		const [rent, other] = collected.querySelectorAll('[data-legend] li');
+		expect(rent.querySelector('[fill^="url("]')).toBeNull();
+		expect(other.querySelector('[fill^="url("]')).not.toBeNull();
 		const buttons = [...collected.querySelectorAll('[role="group"] button')];
 		expect(buttons.at(-1)?.getAttribute('aria-label')).toBe(
 			'December 2026: Rent $600.00, Other income $30.00, Gross $630.00'
@@ -147,6 +150,13 @@ describe('finances page', () => {
 			'1 lease could not be read and is missing'
 		);
 		expect(doc.querySelector('a[href*="export"]')).toBeNull();
+	});
+
+	it('an MRR recorded as $0.00 is shown as recorded', () => {
+		const doc = show({ leases: [], snapshots: { '2026-10': { mrrCents: 0 } } });
+		expect(
+			card(doc, 'MRR by month').querySelector('[aria-label="October 2026: MRR $0.00"]')
+		).not.toBeNull();
 	});
 
 	it('Scenario: Empty app', () => {

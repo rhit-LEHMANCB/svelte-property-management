@@ -3,8 +3,8 @@
 		name: string;
 		/** Fill classes for the light and dark theme. */
 		fill: string;
-		/** The same colors as a background, for the legend. */
-		swatch: string;
+		/** Striped, so that the series is not told apart by color alone. */
+		striped?: boolean;
 	};
 	export type Column = {
 		/** `YYYY-MM`. */
@@ -32,6 +32,8 @@
 		/** Names the sum of the series in the tooltip; leave out for a single series. */
 		totalLabel?: string;
 	} = $props();
+
+	const uid = $props.id();
 
 	const HEIGHT = 220;
 	const TOP = 12;
@@ -69,6 +71,7 @@
 			const r = n === drawn.length - 1 ? Math.min(4, from - to, barWidth / 2) : 0;
 			return {
 				fill: series[i].fill,
+				striped: series[i].striped,
 				d: `M${x} ${from}V${to + r}q0 ${-r} ${r} ${-r}h${barWidth - 2 * r}q${r} 0 ${r} ${r}V${from}Z`
 			};
 		});
@@ -116,15 +119,29 @@
 <div class="space-y-3">
 	{#if series.length > 1}
 		<ul class="flex flex-wrap gap-4 text-sm" data-legend>
-			{#each series as { name, swatch } (name)}
+			{#each series as { name, fill, striped } (name)}
 				<li class="flex items-center gap-2">
-					<span class="size-3 rounded-sm {swatch}" aria-hidden="true"></span>{name}
+					<svg viewBox="0 0 12 12" class="size-3" aria-hidden="true">
+						<rect width="12" height="12" rx="2" class={fill} />
+						{#if striped}<rect width="12" height="12" rx="2" fill="url(#{uid}-stripes)" />{/if}
+					</svg>{name}
 				</li>
 			{/each}
 		</ul>
 	{/if}
 	<div class="relative" bind:clientWidth={measured}>
 		<svg viewBox="0 0 {width} {HEIGHT}" class="block w-full text-xs" aria-hidden="true">
+			<defs>
+				<pattern
+					id="{uid}-stripes"
+					width="4"
+					height="4"
+					patternUnits="userSpaceOnUse"
+					patternTransform="rotate(45)"
+				>
+					<rect width="1.5" height="4" class="fill-surface-100-900" />
+				</pattern>
+			</defs>
 			{#each ticks as tick (tick)}
 				<line
 					x1={LEFT}
@@ -154,6 +171,7 @@
 				{:else}
 					{#each parts(column.values, index) as part (part.fill)}
 						<path d={part.d} class={part.fill} />
+						{#if part.striped}<path d={part.d} fill="url(#{uid}-stripes)" />{/if}
 					{/each}
 				{/if}
 				<text x={middle} y={HEIGHT - 7} text-anchor="middle" class="fill-current opacity-80"

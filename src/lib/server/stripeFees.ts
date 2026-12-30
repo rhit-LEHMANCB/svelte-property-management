@@ -16,6 +16,8 @@ export type RecordedInvoice = {
 	stripeFeeCents?: number;
 	/** Stripe does not have this invoice, so there is no point in asking again. */
 	stripeFeeUnavailable?: boolean;
+	/** When the daily job last asked without getting a fee (ISO), so others get their turn first. */
+	stripeFeeTriedAt?: string;
 };
 
 /** A fee in cents, `pending` when Stripe has none yet, or `unavailable` when it has no such invoice. */
@@ -38,10 +40,12 @@ export async function lookUpStripeFee(invoiceId: string): Promise<StripeFee> {
 		throw err;
 	}
 	// Not in the current SDK's types, but present in the pinned API version.
-	const { charge } = invoice as unknown as {
+	const { charge, paid_out_of_band: paidElsewhere } = invoice as unknown as {
+		paid_out_of_band?: boolean;
 		charge?: { balance_transaction?: { fee?: number } | string | null } | string | null;
 	};
-	// Marked as paid in Stripe without taking money through it.
+	// Marked as paid in Stripe without taking money through it, perhaps after a charge that failed.
+	if (paidElsewhere) return 0;
 	if (!charge) return invoice.status === 'paid' ? 0 : 'pending';
 	const transaction = typeof charge === 'string' ? undefined : charge.balance_transaction;
 	const fee = typeof transaction === 'object' ? transaction?.fee : undefined;
@@ -61,27 +65,39 @@ export const MAX_LOOKUPS = 100;
 const AT_ONCE = 5;
 
 /**
- * Looks up the fees that are missing on these leases' recorded payments. When a whole group in a
+ * Looks up the fees that are missing on these leases' recorded payments, ones never asked for first,
+ * so that a payment whose fee never comes cannot keep the others waiting. When a whole group in a
  * row fails, Stripe is taken to be down (or to refuse the key) and the rest is left for the next run.
  */
 export async function fillInStripeFees(
 	leaseRefs: DocumentReference[],
+	now: Date,
 	onProgress: () => Promise<unknown> = async () => undefined
 ): Promise<{ failed: number; reason?: string }> {
-	const missing: DocumentReference[] = [];
+	const missing: { ref: DocumentReference; triedAt: string }[] = [];
 	for (const leaseRef of leaseRefs) {
 		const recorded = await leaseRef.collection('recorded_invoices').get();
 		for (const doc of recorded.docs) {
-			const { stripeFeeCents, stripeFeeUnavailable } = doc.data() as RecordedInvoice;
-			if (stripeFeeCents === undefined && !stripeFeeUnavailable) missing.push(doc.ref);
+			const invoice = doc.data() as RecordedInvoice;
+			if (invoice.stripeFeeCents === undefined && !invoice.stripeFeeUnavailable) {
+				missing.push({ ref: doc.ref, triedAt: invoice.stripeFeeTriedAt ?? '' });
+			}
 		}
 	}
-	const wanted = missing.slice(0, MAX_LOOKUPS);
+	missing.sort((a, b) => a.triedAt.localeCompare(b.triedAt));
+	const wanted = missing.slice(0, MAX_LOOKUPS).map(({ ref }) => ref);
 	let done = 0;
 	let reason: string | undefined;
 	for (let start = 0; start < wanted.length; start += AT_ONCE) {
-		const results = await Promise.allSettled(
-			wanted.slice(start, start + AT_ONCE).map(storeStripeFee)
+		const group = wanted.slice(start, start + AT_ONCE);
+		const results = await Promise.allSettled(group.map(storeStripeFee));
+		await Promise.all(
+			group
+				.filter((_, i) => {
+					const result = results[i];
+					return result.status === 'rejected' || result.value === 'pending';
+				})
+				.map((ref) => ref.set({ stripeFeeTriedAt: now.toISOString() }, { merge: true }))
 		);
 		const failures = results.filter((result) => result.status === 'rejected');
 		done += results.length - failures.length;

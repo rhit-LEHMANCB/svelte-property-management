@@ -47,6 +47,9 @@ missing, up to 100 a run. The first runs after this feature ships fill in past p
 - Fees are stored with the payment, so opening the page never calls Stripe. A payment that is not in
   the current Stripe account (for example from before the account was split or went live) is not
   asked for again, and its fee stays unknown.
+- Only the fee Stripe takes out of each payment is counted. Charges it bills separately, such as
+  Invoicing fees (the app makes an invoice for every payment), are not part of a payment and are not
+  subtracted from net. See the balance report in the Stripe dashboard for those.
 - Refunds and disputes made in the Stripe dashboard are not known to the app. Neither balances nor
   the finances page take them into account.
 

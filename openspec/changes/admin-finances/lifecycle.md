@@ -1,8 +1,8 @@
 # Lifecycle: admin-finances
 
 - Branch: `feat/admin-finances`
-- Stage: 3 Implement
-- Review round: 0 of 5
+- Stage: 4 Review
+- Review round: 1 of 5
 - QA cycle: 0 of 3
 - Started: 2026-12-30
 
@@ -89,7 +89,7 @@ Checked 2026-12-30. GitHub backend: `gh`.
 | Dev Stripe key can read charges and balance transactions | Not checkable from here; the key is a GitHub secret |
 
 ## Review rounds
-(none yet; one line per round: blockers, majors, minors, nits, fixed, rejected with reason)
+- Round 1 (2026-12-30): 0 blockers, 1 major, 6 minors, 1 nit. All 8 addressed. Major: no test for a bank payment that settles the next month; added. Partly rejected: the job's fee warning keeps its count, because the design asks for one, so a changed count can email admins again within the week; Stripe's own wording was removed from it and is only logged.
 
 ## Out-of-scope observations
 (only QA observations outside this change's scope, to turn into issues at wrap-up; review findings are fixed, never listed here)

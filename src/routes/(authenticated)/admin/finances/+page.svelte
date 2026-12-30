@@ -40,20 +40,23 @@
 
 	const RENT: Series = {
 		name: 'Rent',
-		fill: 'fill-primary-600-400',
-		swatch: 'bg-primary-600-400'
+		fill: 'fill-primary-600-400'
 	};
 	const OTHER: Series = {
 		name: 'Other income',
 		fill: 'fill-warning-900 dark:fill-warning-800',
-		swatch: 'bg-warning-900 dark:bg-warning-800'
+		striped: true
 	};
 	const MRR: Series = { ...RENT, name: 'MRR' };
 
 	const anyCollected = $derived(
 		report.months.some((m) => m.grossCents > 0 || m.stripeFeesCents > 0 || m.unknownFees > 0)
 	);
-	const anyMrr = $derived(report.months.some((m) => m.mrrCents));
+	/** Whether there is a recorded month to draw; an app that never had a lease has nothing to show. */
+	const anyMrr = $derived(
+		report.months.some((m) => m.mrrCents !== null) &&
+			(report.mrr.leases > 0 || report.mrr.historyFrom !== null)
+	);
 	const newestFirst = $derived([...report.months].reverse());
 
 	/** A month's Stripe fees; when none of them is known, an amount of $0.00 would be wrong. */
@@ -222,7 +225,8 @@
 			</div>
 			<p class="text-sm opacity-80">
 				Counted in the month the money was received. Other income is late fees, deposits kept and
-				transaction fees paid by tenants.
+				transaction fees paid by tenants. Stripe fees are what it took from each payment; anything
+				it bills separately, such as invoicing fees, is not included.
 			</p>
 		{/if}
 		{#if report.undatedCents > 0}
