@@ -10,6 +10,7 @@ const ADMIN_PAGES = [
 	'/admin/users',
 	'/admin/properties',
 	'/admin/maintenance',
+	'/admin/finances',
 	'/admin/properties/add',
 	`/admin/properties/${PROPERTY.id}/edit`,
 	`/admin/properties/${PROPERTY.id}/leases/new`,

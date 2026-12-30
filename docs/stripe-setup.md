@@ -35,6 +35,21 @@ by hand, then on its document in `leases/{id}/autopay_charges` set `state` to `s
 `recordedAt` to an ISO date string. Both are needed. Until then the daily job keeps reporting it,
 counts the money as on its way and charges the lease no late fees.
 
+## What Stripe charges
+
+The admin finances page shows income before and after Stripe's own fees. The app asks Stripe for the
+fee of each payment right after recording it, and the daily billing job asks again for any that are
+missing, up to 100 a run. The first runs after this feature ships fill in past payments the same way.
+
+- A standard secret key can read what this needs. A **restricted key** needs read access to
+  **Invoices**, **Charges** and **Balance transactions**. Without it payments are still recorded, but
+  the daily job emails the admins a warning and the page says how many payments' fees are not known.
+- Fees are stored with the payment, so opening the page never calls Stripe. A payment that is not in
+  the current Stripe account (for example from before the account was split or went live) is not
+  asked for again, and its fee stays unknown.
+- Refunds and disputes made in the Stripe dashboard are not known to the app. Neither balances nor
+  the finances page take them into account.
+
 ## What the app enforces at startup
 
 `src/lib/server/stripeKeyGuard.ts` looks only at the key prefix and the Firebase project id:
