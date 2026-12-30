@@ -1,7 +1,7 @@
 # Lifecycle: add-tenant-emergency-contacts
 
 - Branch: `feat/tenant-emergency-info`
-- Stage: 7 Production PR, waiting for Gate B
+- Stage: **complete (archived automatically on 2026-12-30 after the production release `92c6e87`)**
 - Review round: 2 of 5
 - QA cycle: 2 of 3
 - Started: 2026-12-29
@@ -118,3 +118,6 @@ Highest risk first. Use the dev site or emulators.
 
 ## Halted
 (only if the run halted: stage, reason, evidence, next step for a human)
+
+## Archive
+Archived automatically on 2026-12-30 after the production release `92c6e87` ([workflow run](https://github.com/rhit-LEHMANCB/svelte-property-management/actions/runs/52686125958)). That marks this lifecycle complete.
