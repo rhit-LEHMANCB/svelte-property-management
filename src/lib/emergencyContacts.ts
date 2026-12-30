@@ -45,7 +45,7 @@ export function contactsToForm(value: unknown): EmergencyContactsInput {
 	};
 }
 
-/** Nothing but spaces and the punctuation the phone mask puts in a field that is only focused. */
+/** Nothing but spaces and the punctuation the phone mask can leave in a field with no digits. */
 const isBlankPhone = (value: string) => /^[\s()-]*$/.test(value);
 
 /** The second contact's values, or null when all of them are blank. */

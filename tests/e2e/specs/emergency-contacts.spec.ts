@@ -91,8 +91,6 @@ test.describe('emergency-contacts: tenant', () => {
 		await tenantDoc().update({ emergencyContacts: [maria] });
 		await signIn(page, TENANT);
 		await open(page, '/profile');
-		// The mask drops the selection when the field gets focus, so focus it before clearing it.
-		await group(page, 'First contact').getByLabel('Phone').focus();
 		await group(page, 'First contact').getByLabel('Phone').fill('');
 		await card(page).getByRole('button', { name: 'Add a second contact' }).click();
 		await group(page, 'Second contact').getByLabel('Name').fill('Dev Patel');
@@ -106,6 +104,9 @@ test.describe('emergency-contacts: tenant', () => {
 			'Please say how you know them',
 			'Please enter a valid phone number'
 		]);
+		// The refused save puts the focus in the empty phone field, which stays empty.
+		await expect(group(page, 'First contact').getByLabel('Phone')).toBeFocused();
+		await expect(group(page, 'First contact').getByLabel('Phone')).toHaveValue('');
 		await expect(page.getByText('Invalid form')).toHaveCount(0);
 		expect(await stored()).toEqual([maria]);
 
@@ -129,6 +130,56 @@ test.describe('emergency-contacts: tenant', () => {
 		expect(await stored()).toEqual([maria]);
 	});
 
+	test('Scenario: a country code is dropped, typed or pasted', async ({ page }) => {
+		await signIn(page, TENANT);
+		await open(page, '/profile');
+		await fill(page, 'First contact', { ...maria, phoneNumber: '' });
+		const phone = group(page, 'First contact').getByLabel('Phone');
+		await phone.click();
+		await page.keyboard.type('15555550142');
+		await expect(phone).toHaveValue('(555) 555-0142');
+		// fill() sets the whole value at once, as a paste or autofill does.
+		for (const pasted of ['+1 555 555 0187', '1-555-555-0187', '555.555.0187']) {
+			await phone.fill('');
+			await expect(phone).toHaveValue('');
+			await phone.fill(pasted);
+			await expect(phone).toHaveValue('(555) 555-0187');
+		}
+		await saveContacts(page);
+		await expect(page.getByText('Emergency contacts saved.')).toBeVisible();
+		expect(await stored()).toEqual([{ ...maria, phoneNumber: '(555) 555-0187' }]);
+	});
+
+	test('Scenario: a save that gets no answer or an unexpected one says so', async ({ page }) => {
+		await signIn(page, TENANT);
+		await open(page, '/profile');
+		await fill(page, 'First contact', maria);
+		const failed = card(page).getByRole('alert');
+		await page.route('**/profile?/emergency', (route) => route.abort());
+		await saveContacts(page);
+		await expect(failed).toHaveText(
+			'Your emergency contacts could not be saved. Please try again.'
+		);
+		await expect(group(page, 'First contact').getByLabel('Name')).toHaveValue(maria.name);
+
+		await page.unroute('**/profile?/emergency');
+		await page.route('**/profile?/emergency', (route) =>
+			route.fulfill({ status: 500, json: { type: 'error', error: { message: 'Internal Error' } } })
+		);
+		await saveContacts(page);
+		await expect(failed).toHaveText(
+			'Your emergency contacts could not be saved. Please try again.'
+		);
+		expect(await stored()).toBeUndefined();
+
+		// Trying again works, and takes the message away.
+		await page.unroute('**/profile?/emergency');
+		await saveContacts(page);
+		await expect(page.getByText('Emergency contacts saved.')).toBeVisible();
+		await expect(failed).toHaveCount(0);
+		expect(await stored()).toEqual([maria]);
+	});
+
 	test('Scenario: a second contact that was only tabbed through is ignored', async ({ page }) => {
 		await signIn(page, TENANT);
 		await open(page, '/profile');
@@ -138,8 +189,10 @@ test.describe('emergency-contacts: tenant', () => {
 		await phone.click();
 		await group(page, 'Second contact').getByLabel('Email').click();
 		await expect(phone).toHaveValue('');
-		// Submitting from the phone field itself, with the mask's "(" still in it.
+		// Submitting from the phone field itself, with the "(" that deleting the digits can leave.
 		await phone.click();
+		await page.keyboard.type('5');
+		await page.keyboard.press('Backspace');
 		await page.keyboard.press('Enter');
 		await expect(page.getByText('Emergency contacts saved.')).toBeVisible();
 		await expect(group(page, 'Second contact')).toHaveCount(0);

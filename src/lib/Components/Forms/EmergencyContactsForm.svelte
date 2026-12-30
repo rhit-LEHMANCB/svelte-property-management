@@ -33,6 +33,11 @@
 				successToast('Emergency contacts saved.', toastStore);
 				showSecond = secondContact(updated.data) !== null;
 			}
+		},
+		// No answer from the server, or an unexpected one. By default this only reaches the console.
+		onError: ({ result }) => {
+			console.error('Saving emergency contacts failed', result.error);
+			$message = 'Your emergency contacts could not be saved. Please try again.';
 		}
 	});
 	const shown = gate(errors);
@@ -70,18 +75,35 @@
 	 * writes the value: with `bind:value` as well, the two move the caret and undo each other.
 	 */
 	function phoneMask(input: HTMLInputElement, name: 'phoneNumber' | 'secondPhoneNumber') {
-		const mask = MaskedTextChangedListener.installOn('([000]) [000]-[0000]', input, {
-			onTextChanged: () => {
-				if ($form[name] !== input.value) $form[name] = input.value;
-			}
-		});
-		// Focusing an empty field makes the mask put a "(" in it; take it out if nothing was typed.
+		// US area codes never start with 1, so a leading 1 is the country code. Runs before the mask,
+		// which would keep it and cut off the last digit.
+		const dropCountryCode = () => {
+			const digits = input.value.replace(/\D/g, '');
+			if (/^1\d{10}/.test(digits)) input.value = digits.slice(1);
+		};
+		input.addEventListener('input', dropCountryCode, { capture: true });
+		const mask = MaskedTextChangedListener.installOn(
+			'([000]) [000]-[0000]',
+			input,
+			{
+				onTextChanged: () => {
+					if ($form[name] !== input.value) $form[name] = input.value;
+				}
+			},
+			undefined,
+			undefined,
+			undefined,
+			// No autocomplete: it puts a "(" in an empty field as soon as it gets focus.
+			false
+		);
+		// Deleting every digit can leave the "(".
 		const clearUnused = () => {
 			if (!/\d/.test(input.value)) $form[name] = input.value = '';
 		};
 		input.addEventListener('blur', clearUnused);
 		return {
 			destroy: () => {
+				input.removeEventListener('input', dropCountryCode, { capture: true });
 				input.removeEventListener('blur', clearUnused);
 				mask.dispose();
 			}

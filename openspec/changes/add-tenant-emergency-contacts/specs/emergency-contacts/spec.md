@@ -24,6 +24,10 @@ The system SHALL let a tenant save one or two emergency contacts from an "Emerge
 - **WHEN** a value is entered with spaces before or after it
 - **THEN** it is stored without them
 
+#### Scenario: Country code
+- **WHEN** a tenant types or pastes a phone number with a leading 1 or +1 before its ten digits
+- **THEN** the field drops the country code and the ten-digit number is stored
+
 ### Requirement: Validate emergency contacts
 The system SHALL refuse an invalid submission without writing anything, and SHALL show an error on each field that is wrong. Name and relationship are 1 to 100 characters after trimming, the phone number passes the same check as the profile phone number, and a given email must be valid.
 
@@ -44,7 +48,7 @@ The system SHALL refuse an invalid submission without writing anything, and SHAL
 - **THEN** it is ignored and the first contact is saved
 
 #### Scenario: Save fails
-- **WHEN** the data store rejects the write
+- **WHEN** the data store rejects the write, or the save gets no answer or an unexpected error
 - **THEN** the card shows an error and keeps what the tenant typed
 
 ### Requirement: At least one contact stays on file
