@@ -47,6 +47,10 @@ The system SHALL let a user update first name, last name, email and phone number
 - **WHEN** a phone number with the country code 1 is typed or pasted, such as `+1 555 555 0187`
 - **THEN** the field shows `(555) 555-0187`
 
+#### Scenario: Sign-in email differs from the profile
+- **WHEN** the account signs in with another address than the profile shows, and the email is changed
+- **THEN** the password is checked against the sign-in address, and a failed save restores that address
+
 ### Requirement: Profile photo
 The system SHALL store one profile photo per user at `users/{uid}/profile/{timestamp}.{ext}` and record its URL as `photoUrl`.
 

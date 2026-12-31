@@ -51,6 +51,10 @@ The system SHALL show admins Home, Maintenance, Properties, Users, Finances and 
 - **WHEN** the nav renders
 - **THEN** the items match the user's role
 
+#### Scenario: About Us
+- **WHEN** a tenant opens About Us
+- **THEN** https://lehmanfamilyllc.com opens in a new tab and the app stays open
+
 ### Requirement: First login redirect
 The system SHALL redirect users flagged `isFirstLogin` to `/profile` before showing other pages.
 
