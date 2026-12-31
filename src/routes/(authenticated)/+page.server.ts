@@ -38,7 +38,14 @@ export const load = (async ({ locals, parent }) => {
 	// the open requests for the property they live in. Only the caller's own data is read.
 	const [summaries, openRequests] = await Promise.all([
 		tenantLeaseSummaries(uid, userLeases, today, ledgers),
-		userProperty ? openRequestCount(userProperty.id) : Promise.resolve(0)
+		userProperty
+			? openRequestCount({
+					uid,
+					user: userData,
+					propertyId: userProperty.id,
+					leases: userLeases
+				})
+			: Promise.resolve(0)
 	]);
 	const owing = summaries.filter((lease) => lease.balanceCents > 0);
 	const summary = {

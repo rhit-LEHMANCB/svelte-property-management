@@ -37,3 +37,11 @@ The system SHALL let a user update first name, last name, email and phone number
 #### Scenario: First save
 - **WHEN** that user saves valid contact information
 - **THEN** `isFirstLogin` becomes false and the rest of the app opens
+
+#### Scenario: Country code
+- **WHEN** a phone number with the country code 1 is typed or pasted, such as `+1 555 555 0187`
+- **THEN** the field shows `(555) 555-0187`
+
+#### Scenario: Sign-in email differs from the profile
+- **WHEN** the account signs in with another address than the profile shows, and the email is changed
+- **THEN** the password is checked against the sign-in address, and a failed save restores that address

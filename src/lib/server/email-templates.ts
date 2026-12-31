@@ -20,11 +20,18 @@ const layout = (
 	intro: string,
 	buttonLabel: string,
 	link: string,
-	lines: string[] = []
+	lines: string[] = [],
+	/** Text a person typed, shown under its label with its line breaks. */
+	quote?: { label: string; text: string }
 ) => {
 	const href = escapeHtml(link);
 	const list = lines.length
 		? `<ul style="margin:0 0 24px;padding-left:20px;font-size:16px;line-height:1.5;">${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+								`
+		: '';
+	const quoted = quote
+		? `<p style="margin:0 0 8px;font-size:13px;color:#52525b;">${escapeHtml(quote.label)}</p>
+								<p style="margin:0 0 24px;padding-left:12px;border-left:3px solid #d4d4d8;font-size:16px;line-height:1.5;">${escapeHtml(quote.text).replace(/\r?\n/g, '<br>')}</p>
 								`
 		: '';
 	return `<!doctype html>
@@ -43,7 +50,7 @@ const layout = (
 							<td align="left" style="padding:32px;word-break:break-word;">
 								<h1 style="margin:0 0 16px;font-size:22px;">${escapeHtml(heading)}</h1>
 								<p style="margin:0 0 24px;font-size:16px;line-height:1.5;">${escapeHtml(intro)}</p>
-								${list}<p style="margin:0 0 24px;"><a href="${href}" style="display:inline-block;padding:12px 24px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;">${escapeHtml(buttonLabel)}</a></p>
+								${quoted}${list}<p style="margin:0 0 24px;"><a href="${href}" style="display:inline-block;padding:12px 24px;background:#1d4ed8;color:#ffffff;text-decoration:none;border-radius:6px;font-size:16px;">${escapeHtml(buttonLabel)}</a></p>
 								<p style="margin:0 0 8px;font-size:13px;color:#52525b;">If the button does not work, copy this link into your browser:</p>
 								<p style="margin:0 0 24px;font-size:13px;word-break:break-all;"><a href="${href}">${href}</a></p>
 								<p style="margin:0;font-size:13px;color:#52525b;">Lehman Family LLC</p>
@@ -380,6 +387,66 @@ export const renderBankPaymentFailedAdminEmail = (
 ${intro}
 
 View the lease: ${failure.link}
+
+Lehman Family LLC`
+	};
+};
+
+/** Text for a subject line: a stray line break would make the header invalid. */
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/** A new maintenance request, for the admins. */
+export const renderMaintenanceRequestEmail = (request: {
+	subject: string;
+	description: string;
+	propertyAddress: string;
+	tenant: string;
+	link: string;
+}): EmailContent => {
+	const what = oneLine(request.subject);
+	const intro = `${request.tenant} sent a maintenance request for ${request.propertyAddress}: ${what}`;
+	return {
+		subject: `New maintenance request: ${what}`,
+		html: layout('New maintenance request', intro, 'View requests', request.link, [], {
+			label: 'Description',
+			text: request.description
+		}),
+		text: `New maintenance request
+
+${intro}
+
+Description:
+${request.description}
+
+View requests: ${request.link}
+
+Lehman Family LLC`
+	};
+};
+
+/** A closed maintenance request, for the tenant who sent it. */
+export const renderMaintenanceClosedEmail = (request: {
+	subject: string;
+	propertyAddress: string;
+	workDone: string;
+	link: string;
+}): EmailContent => {
+	const what = oneLine(request.subject);
+	const intro = `Your maintenance request for ${request.propertyAddress} was closed: ${what}`;
+	return {
+		subject: `Maintenance request closed: ${what}`,
+		html: layout('Maintenance request closed', intro, 'View your requests', request.link, [], {
+			label: 'Work done',
+			text: request.workDone
+		}),
+		text: `Maintenance request closed
+
+${intro}
+
+Work done:
+${request.workDone}
+
+View your requests: ${request.link}
 
 Lehman Family LLC`
 	};

@@ -21,7 +21,7 @@
 		"pretest": "svelte-kit sync",
 		"test": "vitest run",
 		"test:e2e": "firebase emulators:exec --config firebase.emulators.json --project demo-lehman-realty --only auth,firestore,storage \"playwright test --project=e2e\"",
-		"test:qa": "PLAYWRIGHT_QA=1 playwright test --project=qa",
+		"test:qa": "playwright test --project=qa",
 		"migrate": "tsx scripts/migrate.ts",
 		"billing-alert": "tsx scripts/billing-alert.ts"
 	},

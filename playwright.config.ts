@@ -23,6 +23,8 @@ if (isQa) {
 	if (typeof process.loadEnvFile !== 'function') {
 		throw new Error('QA runs need Node 22 or newer (run `nvm use`).');
 	}
+	// Workers load this file too, without `--project` in their arguments; this is how they know.
+	process.env.PLAYWRIGHT_QA = '1';
 	try {
 		process.loadEnvFile('.env.qa');
 	} catch (error) {
@@ -30,6 +32,12 @@ if (isQa) {
 			throw new Error(`Could not read .env.qa: ${(error as Error).message}`, { cause: error });
 		}
 		// No file: the variables must come from the environment.
+	}
+	// Values copied from a password manager can end in spaces, which would fail every sign-in.
+	for (const role of ['ADMIN', 'TENANT']) {
+		for (const name of [`QA_${role}_EMAIL`, `QA_${role}_PASSWORD`]) {
+			if (process.env[name]) process.env[name] = process.env[name].trim();
+		}
 	}
 }
 
@@ -93,6 +101,7 @@ export default defineConfig({
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
 	use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
 	globalSetup: isQa ? undefined : './tests/e2e/support/global-setup.ts',
+	globalTeardown: isQa ? './tests/qa-teardown.ts' : undefined,
 	webServer: isQa
 		? undefined
 		: [

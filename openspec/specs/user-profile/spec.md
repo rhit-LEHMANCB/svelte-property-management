@@ -35,6 +35,14 @@ The system SHALL let a user update first name, last name, email and phone number
 - **WHEN** the email is unchanged
 - **THEN** no password is required
 
+#### Scenario: First login
+- **WHEN** a user with `isFirstLogin` opens the profile
+- **THEN** a notice asks for their name and phone number, and the name fields are empty
+
+#### Scenario: First save
+- **WHEN** that user saves valid contact information
+- **THEN** `isFirstLogin` becomes false and the rest of the app opens
+
 #### Scenario: Country code
 - **WHEN** a phone number with the country code 1 is typed or pasted, such as `+1 555 555 0187`
 - **THEN** the field shows `(555) 555-0187`
